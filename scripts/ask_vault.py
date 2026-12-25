@@ -32,10 +32,11 @@ def main():
         print(f"ERROR: {e}", file=sys.stderr)
         sys.exit(1)
 
-    index = vault_qa.build_vault_index()
+    exclude_dirs = vault_qa.get_exclude_dirs()
+    index = vault_qa.build_vault_index(exclude_dirs=exclude_dirs)
     # BM25, plus semantic (embedding) search fused in when EMBED_* is configured
     # and the index is already synced; otherwise lexical-only.
-    lex = semantic_index.build_searcher(cal.VAULT_DIR)
+    lex = semantic_index.build_searcher(cal.VAULT_DIR, exclude_dirs=exclude_dirs)
     system_content = vault_qa.build_system_prompt(index, lexical_index=lex)
 
     messages = [
@@ -44,7 +45,7 @@ def main():
     ]
 
     tools = vault_qa.build_tools(lexical_index=lex)
-    handlers = vault_qa.build_handlers(lexical_index=lex)
+    handlers = vault_qa.build_handlers(lexical_index=lex, exclude_dirs=exclude_dirs)
 
     print(f"Searching vault ({len(index)} notes) with {model}...", file=sys.stderr)
     try:

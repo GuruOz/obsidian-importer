@@ -40,6 +40,54 @@ RAW_ARCHIVE_DIRS = ("Raw Digests", "Raw Email", "Raw Chats")
 RAW_ARCHIVE_DEMOTE = max(0.0, float(os.environ.get("VAULT_QA_RAW_DEMOTE", "0.4")))
 
 
+# Built-in vault directories that never hold searchable/indexable notes.
+BUILTIN_EXCLUDE_DIRS = ("Attachments", "smart-chats")
+
+
+def parse_exclude_dirs(raw):
+    """Parse a comma-separated string (or iterable) of vault-relative folder
+    paths into a sorted tuple of normalized lowercase paths (e.g.
+    'Learning, Learning/HTB Academy/' -> ('learning', 'learning/htb academy'))."""
+    if not raw:
+        return ()
+    items = raw.split(",") if isinstance(raw, str) else raw
+    out = set()
+    for item in items:
+        if not isinstance(item, str):
+            continue
+        norm = item.strip().replace("\\", "/")
+        while norm.startswith("./"):
+            norm = norm[2:]
+        norm = norm.strip("/")
+        if norm:
+            out.add(norm.casefold())
+    return tuple(sorted(out))
+
+
+def walk_vault_md(vault_dir, exclude_dirs=()):
+    """Walk vault_dir yielding (rel_path, abs_path) for every markdown note,
+    pruning dot-dirs, BUILTIN_EXCLUDE_DIRS, and any vault-relative folder paths
+    in exclude_dirs (case-insensitive, supports top-level or nested paths)."""
+    excluded = set(parse_exclude_dirs(exclude_dirs))
+    for root, dirs, files in os.walk(vault_dir):
+        rel_root = os.path.relpath(root, vault_dir)
+        rel_root = "" if rel_root == "." else rel_root.replace("\\", "/")
+        kept = []
+        for d in sorted(dirs):
+            if d.startswith(".") or d in BUILTIN_EXCLUDE_DIRS:
+                continue
+            rel_dir = f"{rel_root}/{d}" if rel_root else d
+            if excluded and rel_dir.casefold() in excluded:
+                continue
+            kept.append(d)
+        dirs[:] = kept
+        for f in sorted(files):
+            if f.endswith(".md"):
+                abs_path = os.path.join(root, f)
+                rel_path = f"{rel_root}/{f}" if rel_root else f
+                yield rel_path, abs_path
+
+
 def is_raw_archive(path):
     top = path.replace("\\", "/").lstrip("/").split("/", 1)[0]
     return top in RAW_ARCHIVE_DIRS
@@ -209,23 +257,16 @@ class LexicalIndex:
             return f"Error in search_relevant: {e}"
 
 
-def build_index(vault_dir):
+def build_index(vault_dir, exclude_dirs=()):
     """Walk vault_dir (same exclusions as vault_qa.build_vault_index), chunk every
     note, and return a LexicalIndex."""
     chunks = []
-    for root, dirs, files in os.walk(vault_dir):
-        dirs[:] = sorted(d for d in dirs
-                         if not d.startswith(".") and d not in ("Attachments", "smart-chats"))
-        for f in sorted(files):
-            if not f.endswith(".md"):
-                continue
-            abs_path = os.path.join(root, f)
-            rel_path = os.path.relpath(abs_path, vault_dir)
-            try:
-                with open(abs_path, "r", encoding="utf-8", errors="ignore") as fobj:
-                    content = fobj.read()
-                mtime = os.path.getmtime(abs_path)
-            except OSError:
-                continue
-            chunks.extend(_chunk_note(rel_path, content, mtime=mtime))
+    for rel_path, abs_path in walk_vault_md(vault_dir, exclude_dirs=exclude_dirs):
+        try:
+            with open(abs_path, "r", encoding="utf-8", errors="ignore") as fobj:
+                content = fobj.read()
+            mtime = os.path.getmtime(abs_path)
+        except OSError:
+            continue
+        chunks.extend(_chunk_note(rel_path, content, mtime=mtime))
     return LexicalIndex(chunks)

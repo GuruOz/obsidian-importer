@@ -99,11 +99,41 @@ GREP_MAX_PER_FILE = 5
 GREP_MAX_TOTAL = 100
 
 
-def _pruned_walk(root_dir):
+def _normalize_exclude_dirs(exclude_dirs):
+    if not exclude_dirs:
+        return set()
+    items = exclude_dirs.split(",") if isinstance(exclude_dirs, str) else exclude_dirs
+    out = set()
+    for item in items:
+        if not isinstance(item, str):
+            continue
+        norm = item.strip().replace("\\", "/")
+        while norm.startswith("./"):
+            norm = norm[2:]
+        norm = norm.strip("/")
+        if norm:
+            out.add(norm.casefold())
+    return out
+
+
+def _pruned_walk(root_dir, exclude_dirs=()):
     """os.walk over the vault with the excluded dirs pruned in-place (dot-dirs +
-    _EXCLUDED_DIRS), yielding (root, files) - the shared traversal for grep."""
+    _EXCLUDED_DIRS + optional vault-relative exclude_dirs), yielding (root, files)
+    - the shared traversal for glob/grep."""
+    excluded = _normalize_exclude_dirs(exclude_dirs)
     for root, dirs, files in os.walk(root_dir):
-        dirs[:] = [d for d in dirs if not d.startswith(".") and d not in _EXCLUDED_DIRS]
+        rel_root = os.path.relpath(root, root_dir)
+        rel_root = "" if rel_root == "." else rel_root.replace("\\", "/")
+        kept = []
+        for d in dirs:
+            if d.startswith(".") or d in _EXCLUDED_DIRS:
+                continue
+            if excluded:
+                rel_dir = f"{rel_root}/{d}" if rel_root else d
+                if rel_dir.casefold() in excluded:
+                    continue
+            kept.append(d)
+        dirs[:] = kept
         yield root, files
 
 
@@ -138,17 +168,17 @@ def read_file(path: str, offset: int = 0, limit: int = None) -> str:
                 + (f" Call read_file with offset={end} to continue.]" if end < total else "]"))
     return window
 
-def glob_search(pattern: str) -> str:
+def glob_search(pattern: str, exclude_dirs=()) -> str:
     """Find files in the vault matching a glob pattern."""
     matches = []
-    for root, files in _pruned_walk(VAULT_DIR):
+    for root, files in _pruned_walk(VAULT_DIR, exclude_dirs=exclude_dirs):
         for f in files:
             rel = os.path.relpath(os.path.join(root, f), VAULT_DIR)
             if fnmatch.fnmatch(rel, pattern) or fnmatch.fnmatch(f, pattern):
                 matches.append(rel)
     return "\n".join(matches) if matches else "No files found."
 
-def grep_search(query: str) -> str:
+def grep_search(query: str, exclude_dirs=()) -> str:
     """Search for a regex inside every markdown note (excluded dirs pruned).
     Invalid regex falls back to a literal search rather than erroring. Results
     are grouped per file and files ranked by match count, capped per-file and
@@ -163,7 +193,7 @@ def grep_search(query: str) -> str:
     per_file = {}          # rel path -> [ "line: text", ... ] (capped)
     hidden_in_file = {}    # rel path -> count of matches beyond the per-file cap
     try:
-        for root, files in _pruned_walk(VAULT_DIR):
+        for root, files in _pruned_walk(VAULT_DIR, exclude_dirs=exclude_dirs):
             for f in files:
                 if not f.endswith(".md"):
                     continue

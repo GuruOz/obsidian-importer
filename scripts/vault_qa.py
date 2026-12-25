@@ -60,23 +60,27 @@ FINISH_TOOL = {
 SEARCH_RELEVANT_TOOL = lexical_index.SEARCH_RELEVANT_TOOL
 
 
-def build_vault_index(vault_dir=None):
-    """(path, mtime) for every note, same exclusions as the nightly index.
+def get_exclude_dirs():
+    """Normalized vault-relative folders excluded from chat indexing and search,
+    configured via VAULT_QA_EXCLUDE_DIRS (comma-separated, e.g. 'Learning,Templates')."""
+    return lexical_index.parse_exclude_dirs(os.environ.get("VAULT_QA_EXCLUDE_DIRS", ""))
+
+
+def build_vault_index(vault_dir=None, exclude_dirs=None):
+    """(path, mtime) for every note, skipping dot-dirs, Attachments, smart-chats,
+    and any chat-excluded folders (VAULT_QA_EXCLUDE_DIRS by default).
     Sorted by path. mtime lets the system prompt flag recently-modified notes and
     lets len() still report the note count."""
     vault_dir = vault_dir or cal.VAULT_DIR
+    if exclude_dirs is None:
+        exclude_dirs = get_exclude_dirs()
     entries = []
-    for root, dirs, files in os.walk(vault_dir):
-        dirs[:] = sorted(d for d in dirs
-                         if not d.startswith(".") and d not in ("Attachments", "smart-chats"))
-        for f in sorted(files):
-            if f.endswith(".md"):
-                abs_path = os.path.join(root, f)
-                try:
-                    mtime = os.path.getmtime(abs_path)
-                except OSError:
-                    mtime = 0.0
-                entries.append((os.path.relpath(abs_path, vault_dir), mtime))
+    for rel_path, abs_path in lexical_index.walk_vault_md(vault_dir, exclude_dirs=exclude_dirs):
+        try:
+            mtime = os.path.getmtime(abs_path)
+        except OSError:
+            mtime = 0.0
+        entries.append((rel_path, mtime))
     return entries
 
 
@@ -164,11 +168,13 @@ def build_tools(lexical_index=None):
     return tools
 
 
-def build_handlers(lexical_index=None):
+def build_handlers(lexical_index=None, exclude_dirs=None):
+    if exclude_dirs is None:
+        exclude_dirs = get_exclude_dirs()
     handlers = {
         "read_file": lambda a: cal.read_file(a.get("path", ""), a.get("offset", 0), a.get("limit")),
-        "glob_search": lambda a: cal.glob_search(a.get("pattern", "")),
-        "grep_search": lambda a: cal.grep_search(a.get("query", "")),
+        "glob_search": lambda a: cal.glob_search(a.get("pattern", ""), exclude_dirs=exclude_dirs),
+        "grep_search": lambda a: cal.grep_search(a.get("query", ""), exclude_dirs=exclude_dirs),
     }
     if lexical_index is not None:
         handlers["search_relevant"] = lambda a: lexical_index.search(

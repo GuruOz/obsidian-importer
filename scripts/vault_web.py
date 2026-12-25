@@ -61,37 +61,39 @@ _INDEX_CACHE = {"sig": None, "index": None, "searcher": None}
 _INDEX_CACHE_LOCK = threading.Lock()
 
 
-def _vault_signature():
+def _vault_signature(exclude_dirs=None):
+    if exclude_dirs is None:
+        exclude_dirs = vault_qa.get_exclude_dirs()
     count, max_mtime = 0, 0.0
-    for root, dirs, files in os.walk(cal.VAULT_DIR):
-        dirs[:] = [d for d in dirs if not d.startswith(".") and d not in ("Attachments", "smart-chats")]
-        for f in files:
-            if f.endswith(".md"):
-                count += 1
-                try:
-                    max_mtime = max(max_mtime, os.path.getmtime(os.path.join(root, f)))
-                except OSError:
-                    pass
-    return (count, max_mtime)
+    for _rel, abs_path in lexical_index.walk_vault_md(cal.VAULT_DIR, exclude_dirs=exclude_dirs):
+        count += 1
+        try:
+            max_mtime = max(max_mtime, os.path.getmtime(abs_path))
+        except OSError:
+            pass
+    return (count, max_mtime, exclude_dirs)
 
 
-def _get_search_context():
+def _get_search_context(exclude_dirs=None):
     """(index, searcher) for a session, reused across sessions until the vault
-    changes. Building the indexes is slow; this makes new-chat latency the cost
-    of a stat walk when nothing changed."""
-    sig = _vault_signature()
+    or VAULT_QA_EXCLUDE_DIRS changes. Building the indexes is slow; this makes
+    new-chat latency the cost of a stat walk when nothing changed."""
+    if exclude_dirs is None:
+        exclude_dirs = vault_qa.get_exclude_dirs()
+    sig = _vault_signature(exclude_dirs)
     with _INDEX_CACHE_LOCK:
         if _INDEX_CACHE["sig"] == sig and _INDEX_CACHE["searcher"] is not None:
             return _INDEX_CACHE["index"], _INDEX_CACHE["searcher"]
-    index = vault_qa.build_vault_index()
-    searcher = semantic_index.build_searcher(cal.VAULT_DIR)
+    index = vault_qa.build_vault_index(exclude_dirs=exclude_dirs)
+    searcher = semantic_index.build_searcher(cal.VAULT_DIR, exclude_dirs=exclude_dirs)
     with _INDEX_CACHE_LOCK:
         _INDEX_CACHE.update(sig=sig, index=index, searcher=searcher)
     return index, searcher
 
 
 def _new_session():
-    index, lex = _get_search_context()
+    exclude_dirs = vault_qa.get_exclude_dirs()
+    index, lex = _get_search_context(exclude_dirs)
     system_content = vault_qa.build_system_prompt(index, lexical_index=lex)
     return {
         "messages": [{"role": "system", "content": system_content}],
@@ -102,6 +104,7 @@ def _new_session():
         "title": None,
         "created": time.time(),
         "lexical_index": lex,
+        "exclude_dirs": exclude_dirs,
         "note_count": len(index),
         "chunk_count": len(lex.chunks),
         "lock": threading.Lock(),
@@ -367,6 +370,10 @@ def manage_setting(filename):
                 with open(tmp, "w", encoding="utf-8") as f:
                     f.write("\n".join(new_lines) + "\n")
                 os.replace(tmp, filepath)
+                # Apply chat folder exclusions immediately for new chats and
+                # /api/meta without requiring a container recreate.
+                if "VAULT_QA_EXCLUDE_DIRS" in updates:
+                    os.environ["VAULT_QA_EXCLUDE_DIRS"] = str(updates["VAULT_QA_EXCLUDE_DIRS"])
                 return jsonify({"ok": True})
             except Exception as e:
                 return jsonify({"error": str(e)}), 500
@@ -1319,7 +1326,10 @@ def chat():
 
         try:
             tools = vault_qa.build_tools(lexical_index=session["lexical_index"])
-            handlers = vault_qa.build_handlers(lexical_index=session["lexical_index"])
+            handlers = vault_qa.build_handlers(
+                lexical_index=session["lexical_index"],
+                exclude_dirs=session.get("exclude_dirs"),
+            )
             finish_args = cal.run_loop(CLIENT, MODEL, session["messages"], tools, handlers,
                                         max_loops=40, progress_cb=progress_cb,
                                         usage_out=usage, stream_cb=stream_cb,

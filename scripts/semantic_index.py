@@ -287,12 +287,12 @@ class HybridIndex:
                 return f"Error in search_relevant: {e}"
 
 
-def build_searcher(vault_dir, background_sync=True):
+def build_searcher(vault_dir, background_sync=True, exclude_dirs=()):
     """Build the search index for the chat: a LexicalIndex, wrapped in a
     HybridIndex when embeddings are configured. If the persisted vectors are
     stale, sync runs in a background thread (search serves BM25-only until it
     finishes) unless background_sync is False (CLI: sync inline or skip)."""
-    lex = lexical_index.build_index(vault_dir)
+    lex = lexical_index.build_index(vault_dir, exclude_dirs=exclude_dirs)
     if not embeddings_enabled():
         return lex
     try:
@@ -323,7 +323,8 @@ def _cli():
         return
     sem = SemanticIndex()
     if args.sync:
-        lex = lexical_index.build_index(args.vault_dir)
+        exclude_dirs = lexical_index.parse_exclude_dirs(os.environ.get("VAULT_QA_EXCLUDE_DIRS", ""))
+        lex = lexical_index.build_index(args.vault_dir, exclude_dirs=exclude_dirs)
         print(f"Syncing {len(lex.chunks)} chunks against {SEMANTIC_DB} "
               f"(model {EMBED_MODEL})...")
         sem.sync(lex.chunks)

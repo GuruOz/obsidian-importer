@@ -1899,6 +1899,7 @@ const envSchema = {
 
   // Chat Assistant
   "VAULT_QA_MAX_TURNS": { label: "Chat memory (turns)", category: "Chat Assistant", type: "number", default: "20", desc: "How many back-and-forth turns the assistant remembers per chat." },
+  "VAULT_QA_EXCLUDE_DIRS": { label: "Excluded folders", category: "Chat Assistant", type: "text", default: "", desc: "Comma-separated vault folders to hide from chat (index, relevance search, grep, glob) — e.g. Learning, Templates or Learning/HTB Academy. Case-insensitive; Attachments and smart-chats are always excluded. Applies immediately to new chats." },
   "VAULT_QA_RECENCY_HALFLIFE_DAYS": { label: "Freshness boost half-life (days)", category: "Chat Assistant", type: "number", default: "90", desc: "Search ranks newer notes higher; a note's boost halves every this-many days." },
   "VAULT_QA_RECENCY_FLOOR": { label: "Freshness floor (0–1)", category: "Chat Assistant", type: "text", default: "0.5", desc: "How far old notes can sink in search ranking. 1 disables the age penalty entirely." },
 
