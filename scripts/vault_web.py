@@ -1186,7 +1186,7 @@ def get_session(sid):
         return jsonify({"error": "unknown session"}), 404
     out = {"id": sid, "title": row["title"] or "New chat", "created": row["created"],
            "last_used": row["last_used"], "turns": row["turns"],
-           "transcript": row["transcript"]}
+           "transcript": row["transcript"], "in_flight": False}
     with SESSIONS_LOCK:
         s = SESSIONS.get(sid)
         if s is not None:
@@ -1194,6 +1194,7 @@ def get_session(sid):
             # the client falls back to the vault-wide /api/meta count otherwise.
             out["notes"] = s["note_count"]
             out["chunks"] = s["chunk_count"]
+            out["in_flight"] = bool(s["lock"].locked())
     return jsonify(out)
 
 
@@ -1271,6 +1272,81 @@ def delete_session(sid):
     return jsonify({"ok": True})
 
 
+def _stream_run(session_id, session, run, send_snapshot=False):
+    """Yield SSE frames for an active or recently-finished session run.
+    Safe for multiple/reconnecting clients (e.g. mobile tab/app switches)."""
+    sq = queue.Queue()
+    snap = None
+    final_evt = None
+    with run["lock"]:
+        if run["done"]:
+            final_evt = run["final_event"]
+        else:
+            if send_snapshot and (run["progress"] or run["reasoning"] or run["delta"]):
+                snap = {
+                    "progress": run["progress"],
+                    "reasoning": run["reasoning"],
+                    "delta": run["delta"],
+                }
+            run["subscribers"].append(sq)
+
+    session_evt = {"session_id": session_id,
+                   "notes": session["note_count"], "chunks": session["chunk_count"]}
+    yield f"event: session\ndata: {json.dumps(session_evt)}\n\n"
+
+    if final_evt is not None:
+        ev, pl = final_evt
+        yield f"event: {ev}\ndata: {json.dumps(pl)}\n\n"
+        return
+    if run["done"]:
+        yield "event: idle\ndata: {}\n\n"
+        return
+
+    if snap is not None:
+        yield f"event: snapshot\ndata: {json.dumps(snap)}\n\n"
+
+    try:
+        while True:
+            try:
+                event, payload = sq.get(timeout=KEEPALIVE_SECONDS)
+            except queue.Empty:
+                yield ": keepalive\n\n"
+                continue
+            if event == "__done__":
+                break
+            yield f"event: {event}\ndata: {json.dumps(payload)}\n\n"
+    finally:
+        with run["lock"]:
+            if sq in run["subscribers"]:
+                run["subscribers"].remove(sq)
+
+
+@app.route("/api/sessions/<sid>/stream")
+def session_stream(sid):
+    """Re-attach to an in-flight (or just-finished) chat run for this session."""
+    with SESSIONS_LOCK:
+        session = SESSIONS.get(sid)
+    if session is not None and session.get("run") is not None:
+        return Response(
+            _stream_run(sid, session, session["run"], send_snapshot=True),
+            mimetype="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+    row = store.load(sid)
+    if row is None:
+        return jsonify({"error": "unknown session"}), 404
+
+    def idle_stream():
+        yield f"event: session\ndata: {json.dumps({'session_id': sid})}\n\n"
+        yield "event: idle\ndata: {}\n\n"
+
+    return Response(
+        idle_stream(),
+        mimetype="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
 @app.route("/api/chat", methods=["POST"])
 def chat():
     body = request.get_json(force=True, silent=True) or {}
@@ -1294,7 +1370,32 @@ def chat():
         thinking, effort = llm_dialect.normalize_effort(requested, default=PROFILE.effort)
         profile = PROFILE.with_thinking(thinking).with_effort(effort)
 
-    q = queue.Queue()
+    run = {
+        "lock": threading.Lock(),
+        "done": False,
+        "progress": None,
+        "reasoning": "",
+        "delta": "",
+        "final_event": None,
+        "subscribers": [],
+    }
+    session["run"] = run
+
+    def emit(event, payload):
+        with run["lock"]:
+            if event == "progress":
+                run["progress"] = payload
+            elif event == "reasoning":
+                run["reasoning"] += payload.get("text") or ""
+            elif event == "delta":
+                run["delta"] += payload.get("text") or ""
+            elif event in ("answer", "error"):
+                run["final_event"] = (event, payload)
+            elif event == "__done__":
+                run["done"] = True
+            for sq in list(run["subscribers"]):
+                sq.put((event, payload))
+
     # Fresh per request, so a stale stop for a finished request can't cancel
     # this one. /api/chat/stop sets it; run_loop checks it between stream
     # chunks and tool dispatches.
@@ -1304,13 +1405,13 @@ def chat():
     def progress_cb(tool_name, args):
         if tool_name == "finish":
             return  # the answer event follows immediately; don't flash it as progress
-        q.put(("progress", {"tool": tool_name, "args": args}))
+        emit("progress", {"tool": tool_name, "args": args})
 
     def stream_cb(text):
-        q.put(("delta", {"text": text}))
+        emit("delta", {"text": text})
 
     def reasoning_cb(text):
-        q.put(("reasoning", {"text": text}))
+        emit("reasoning", {"text": text})
 
     def worker():
         t0 = time.time()
@@ -1322,7 +1423,7 @@ def chat():
             session["transcript"].append({"type": "answer", **payload})
             session["last_used"] = time.time()
             _persist(session_id, session)
-            q.put(("answer", payload))
+            emit("answer", payload)
 
         try:
             tools = vault_qa.build_tools(lexical_index=session["lexical_index"])
@@ -1336,7 +1437,7 @@ def chat():
                                         cancel_event=cancel, profile=profile,
                                         reasoning_cb=reasoning_cb)
             if finish_args is None:
-                q.put(("error", {"message": "Exceeded maximum tool call loops"}))
+                emit("error", {"message": "Exceeded maximum tool call loops"})
             else:
                 payload = dict(finish_args)
                 _verify_citations(payload.get("citations"))
@@ -1345,13 +1446,13 @@ def chat():
             # Solidify whatever streamed before the stop as a stored answer.
             emit_answer({"answer": e.partial_answer or "", "stopped": True})
         except cal.AgentAPIError as e:
-            q.put(("error", {"message": str(e)}))
+            emit("error", {"message": str(e)})
         except Exception as e:
-            q.put(("error", {"message": f"Unexpected error: {e}"}))
+            emit("error", {"message": f"Unexpected error: {e}"})
         finally:
             session["last_used"] = time.time()
             session["lock"].release()
-            q.put(("__done__", {}))
+            emit("__done__", {})
 
     # Anything that fails between acquiring the lock and the worker taking
     # ownership of it must release it, or the session is bricked with 409s.
@@ -1382,21 +1483,11 @@ def chat():
         session["lock"].release()
         raise
 
-    def stream():
-        session_evt = {"session_id": session_id,
-                       "notes": session["note_count"], "chunks": session["chunk_count"]}
-        yield f"event: session\ndata: {json.dumps(session_evt)}\n\n"
-        while True:
-            try:
-                event, payload = q.get(timeout=KEEPALIVE_SECONDS)
-            except queue.Empty:
-                yield ": keepalive\n\n"
-                continue
-            if event == "__done__":
-                break
-            yield f"event: {event}\ndata: {json.dumps(payload)}\n\n"
-
-    return Response(stream(), mimetype="text/event-stream")
+    return Response(
+        _stream_run(session_id, session, run, send_snapshot=False),
+        mimetype="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.route("/api/chat/stop", methods=["POST"])

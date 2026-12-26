@@ -1,677 +1,1245 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <title>Vault Chat</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="icons/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#161616">
+<meta name="theme-color" content="#0d0f14" id="theme-color-meta">
+<script>
+  // Apply saved theme before first paint to avoid flash
+  (function() {
+    const saved = localStorage.getItem("vault_qa_theme");
+    const theme = saved || (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+    document.documentElement.dataset.theme = theme;
+    const m = document.getElementById("theme-color-meta");
+    if (m) m.content = theme === "light" ? "#f7f8fb" : "#0d0f14";
+  })();
+</script>
 <style>
-  :root { color-scheme: light dark; }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; height: 100vh; height: 100dvh;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: #1e1e1e; color: #e8e8e8;
-  }
-  #app { display: flex; height: 100vh; height: 100dvh; }
-  #main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  header { padding: 0.6rem 1rem; border-bottom: 1px solid #333; font-weight: 600;
-           display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-  #title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #brand { display: flex; align-items: center; gap: 0.5rem; margin-right: 0.3rem; }
-  #brand img { width: 22px; height: 22px; border-radius: 6px; display: block; }
-  #brand span { font-weight: 600; letter-spacing: 0.01em; }
-  #new-chat, #sb-toggle, #export-btn { font-size: 0.85rem; padding: 0.35rem 0.8rem; background: #3a3a3a; }
-  #new-chat:hover, #sb-toggle:hover, #export-btn:hover { background: #454545; }
-  #sb-toggle { padding: 0.35rem 0.6rem; }
+  :root {
+    color-scheme: dark;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    --font-mono: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* --- export menu --- */
+    /* Dark Theme */
+    --bg-app: #0d0f14;
+    --bg-sidebar: #11131a;
+    --bg-header: rgba(13, 15, 20, 0.84);
+    --bg-surface: #161922;
+    --bg-surface-2: #1c202c;
+    --bg-hover: rgba(255, 255, 255, 0.055);
+    --bg-active: rgba(124, 106, 247, 0.14);
+    --bg-input: #141720;
+    --bg-code: #0b0d12;
+    --bg-user-msg: rgba(124, 106, 247, 0.16);
+    --bg-backdrop: rgba(0, 0, 0, 0.55);
+
+    --border-subtle: rgba(255, 255, 255, 0.068);
+    --border-default: rgba(255, 255, 255, 0.115);
+    --border-strong: rgba(255, 255, 255, 0.19);
+    --border-user-msg: rgba(124, 106, 247, 0.34);
+
+    --text-primary: #eef0f6;
+    --text-secondary: #9ba3b5;
+    --text-muted: #677085;
+
+    --accent: #7c6af7;
+    --accent-hover: #8f7ffa;
+    --accent-soft: rgba(124, 106, 247, 0.16);
+    --accent-text: #a99cff;
+    --accent-grad: linear-gradient(135deg, #7c6af7 0%, #5686f5 100%);
+
+    --success: #34d399;
+    --success-soft: rgba(52, 211, 153, 0.14);
+    --warning: #fbbf24;
+    --warning-soft: rgba(251, 191, 36, 0.14);
+    --danger: #f43f5e;
+    --danger-soft: rgba(244, 63, 94, 0.15);
+    --info: #38bdf8;
+
+    --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.25);
+    --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.42);
+    --shadow-glow: 0 0 0 3px rgba(124, 106, 247, 0.22);
+
+    --radius-sm: 7px;
+    --radius-md: 11px;
+    --radius-lg: 14px;
+    --radius-xl: 18px;
+    --radius-pill: 999px;
+
+    --tok-kw: #c792ea;
+    --tok-str: #86efac;
+    --tok-com: #64748b;
+    --tok-num: #fdba74;
+  }
+
+  [data-theme="light"] {
+    color-scheme: light;
+    --bg-app: #f7f8fb;
+    --bg-sidebar: #eff1f6;
+    --bg-header: rgba(247, 248, 251, 0.86);
+    --bg-surface: #ffffff;
+    --bg-surface-2: #f1f3f8;
+    --bg-hover: rgba(15, 23, 42, 0.048);
+    --bg-active: rgba(108, 92, 231, 0.1);
+    --bg-input: #ffffff;
+    --bg-code: #f3f5f9;
+    --bg-user-msg: rgba(108, 92, 231, 0.1);
+    --bg-backdrop: rgba(15, 23, 42, 0.35);
+
+    --border-subtle: rgba(15, 23, 42, 0.075);
+    --border-default: rgba(15, 23, 42, 0.13);
+    --border-strong: rgba(15, 23, 42, 0.22);
+    --border-user-msg: rgba(108, 92, 231, 0.25);
+
+    --text-primary: #111827;
+    --text-secondary: #4b5563;
+    --text-muted: #7b8499;
+
+    --accent: #6c5ce7;
+    --accent-hover: #5b4bd6;
+    --accent-soft: rgba(108, 92, 231, 0.1);
+    --accent-text: #5b4bd6;
+    --accent-grad: linear-gradient(135deg, #6c5ce7 0%, #4a78e8 100%);
+
+    --success: #059669;
+    --success-soft: rgba(5, 150, 105, 0.11);
+    --warning: #d97706;
+    --warning-soft: rgba(217, 119, 6, 0.12);
+    --danger: #e11d48;
+    --danger-soft: rgba(225, 29, 72, 0.11);
+    --info: #0284c7;
+
+    --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.06);
+    --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.1);
+    --shadow-glow: 0 0 0 3px rgba(108, 92, 231, 0.16);
+
+    --tok-kw: #7c3aed;
+    --tok-str: #15803d;
+    --tok-com: #94a3b8;
+    --tok-num: #c2410c;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    height: 100vh; height: 100dvh;
+    font-family: var(--font-sans);
+    background: var(--bg-app);
+    color: var(--text-primary);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border-default); border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--border-strong); }
+
+  /* --- Shell & Header --- */
+  #app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+  #workspace { flex: 1; display: flex; min-height: 0; position: relative; }
+  #main { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+
+  header {
+    height: 54px; flex-shrink: 0;
+    padding: 0 14px;
+    background: var(--bg-header);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border-subtle);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    z-index: 25;
+  }
+  .hdr-left, .hdr-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  #brand { display: flex; align-items: center; gap: 8px; user-select: none; min-width: 0; }
+  #brand img { width: 24px; height: 24px; border-radius: 7px; display: block; flex-shrink: 0; }
+  #brand-name { font-weight: 650; font-size: 14.5px; letter-spacing: -0.015em; white-space: nowrap; }
+  #vault-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11.5px; color: var(--text-secondary);
+    background: var(--bg-surface); border: 1px solid var(--border-subtle);
+    padding: 2px 9px; border-radius: var(--radius-pill);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px;
+  }
+  #vault-pill:empty { display: none; }
+  .vault-dot {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--success);
+    box-shadow: 0 0 6px var(--success); flex-shrink: 0;
+  }
+
+  /* Segmented Navigation */
+  #tabs {
+    display: flex; align-items: center; gap: 2px;
+    background: var(--bg-surface); border: 1px solid var(--border-subtle);
+    padding: 3px; border-radius: var(--radius-md);
+  }
+  .tab {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 11px; border-radius: 7px;
+    font-size: 13px; font-weight: 500;
+    color: var(--text-secondary); cursor: pointer;
+    transition: all 0.15s ease; white-space: nowrap; user-select: none;
+  }
+  .tab svg { width: 14px; height: 14px; opacity: 0.72; flex-shrink: 0; }
+  .tab:hover { color: var(--text-primary); background: var(--bg-hover); }
+  .tab.active {
+    color: var(--text-primary); background: var(--bg-surface-2);
+    box-shadow: var(--shadow-sm);
+  }
+  .tab.active svg { color: var(--accent-text); opacity: 1; }
+
+  /* Unified Buttons */
+  button, .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 6px 12px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface); color: var(--text-primary);
+    font-size: 13px; font-weight: 500; font-family: inherit;
+    cursor: pointer; transition: all 0.15s ease; white-space: nowrap;
+  }
+  button:hover:not(:disabled), .btn:hover:not(:disabled) {
+    background: var(--bg-surface-2); border-color: var(--border-strong);
+  }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+  .btn-ghost {
+    border-color: transparent; background: transparent; color: var(--text-secondary);
+    padding: 6px;
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--bg-hover); color: var(--text-primary); border-color: transparent;
+  }
+  .btn-primary {
+    background: var(--accent-grad); border-color: transparent; color: #fff;
+    box-shadow: 0 2px 10px rgba(124, 106, 247, 0.28);
+  }
+  .btn-primary:hover:not(:disabled) {
+    filter: brightness(1.08); background: var(--accent-grad); border-color: transparent;
+  }
+  .btn-danger {
+    background: var(--danger-soft); border-color: rgba(244, 63, 94, 0.3); color: var(--danger);
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: rgba(244, 63, 94, 0.24); border-color: rgba(244, 63, 94, 0.45);
+  }
+  .kbd {
+    font-family: var(--font-mono); font-size: 10.5px;
+    padding: 1px 5px; border-radius: 4px;
+    background: rgba(255, 255, 255, 0.18); color: rgba(255, 255, 255, 0.92);
+  }
+
+  /* Export Menu */
   #export-wrap { position: relative; }
   #export-menu {
-    position: absolute; right: 0; top: calc(100% + 0.3rem); z-index: 20;
-    display: flex; flex-direction: column; min-width: 10rem;
-    background: #2a2a2a; border: 1px solid #4a4a4a; border-radius: 8px;
-    overflow: hidden; box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+    position: absolute; right: 0; top: calc(100% + 6px); z-index: 40;
+    display: flex; flex-direction: column; min-width: 11rem;
+    background: var(--bg-surface); border: 1px solid var(--border-default);
+    border-radius: var(--radius-md); overflow: hidden; box-shadow: var(--shadow-md);
+    padding: 4px;
   }
-  #export-menu button {
-    background: none; border: none; border-radius: 0; color: inherit;
-    font-size: 0.85rem; text-align: left; padding: 0.5rem 0.8rem;
-  }
-  #export-menu button:hover { background: #3a3a3a; }
-  /* our display:flex would otherwise beat the UA's [hidden]{display:none} */
   #export-menu[hidden] { display: none; }
-
-  /* --- per-answer feedback --- */
-  .fb-btn {
-    background: none; border: none; padding: 0 0.15rem; font-size: 0.85rem;
-    cursor: pointer; filter: grayscale(1); opacity: 0.55;
+  #export-menu button {
+    background: transparent; border: none; border-radius: 6px;
+    justify-content: flex-start; padding: 7px 10px; font-size: 13px;
   }
-  .fb-btn:hover { opacity: 0.9; }
-  .fb-btn.on { filter: none; opacity: 1; }
-  .fb-row { margin-top: 0.4rem; display: flex; gap: 0.25rem; }
+  #export-menu button:hover { background: var(--bg-hover); }
 
-  /* --- settings form --- */
-  /* --- settings form --- */
-  .settings-section { margin-bottom: 1.5rem; background: #222; border-radius: 12px; padding: 1.25rem; border: 1px solid #333; }
-  .settings-section-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 1rem; color: #fff; padding-bottom: 0.5rem; border-bottom: 1px solid #333; }
-  .form-group { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 1.25rem; }
-  .form-group:last-child { margin-bottom: 0; }
-  .form-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
-  .form-info { flex: 1 1 220px; min-width: 200px; }
-  .form-label { font-weight: 500; font-size: 0.95rem; color: #eee; }
-  .form-input, .form-select { padding: 0.6rem; border-radius: 8px; border: 1px solid #444; background: #1a1a1a; color: #eee; font-family: inherit; font-size: 0.9rem; transition: border-color 0.2s; width: 100%; min-width: 160px; }
-  .form-input:focus, .form-select:focus { outline: none; border-color: #2b5797; }
-  .form-comment { font-size: 0.85rem; color: #888; margin-top: 0.25rem; }
-  
-  /* toggle switch */
-  .switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; }
-  .switch input { opacity: 0; width: 0; height: 0; }
-  .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #555; transition: .3s; border-radius: 24px; }
-  .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; transition: .3s; border-radius: 50%; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
-  input:checked + .slider { background-color: #34c759; }
-  input:checked + .slider:before { transform: translateX(20px); }
+  /* --- Chat Sidebar --- */
+  #sb-backdrop {
+    display: none; position: fixed; inset: 0; background: var(--bg-backdrop);
+    z-index: 29; backdrop-filter: blur(2px);
+  }
+  #sb-backdrop.show { display: block; }
 
-  /* --- conversation history sidebar --- */
   #sidebar {
-    width: 260px; flex-shrink: 0; display: flex; flex-direction: column;
-    background: #181818; border-right: 1px solid #333; overflow: hidden;
+    width: 268px; flex-shrink: 0; display: flex; flex-direction: column;
+    background: var(--bg-sidebar); border-right: 1px solid var(--border-subtle);
+    overflow: hidden; transition: width 0.18s ease, opacity 0.15s ease;
   }
-  #sidebar.collapsed { display: none; }
-  #sidebar-head { padding: 0.75rem 1rem 0.4rem; font-size: 0.78rem; font-weight: 600;
-                  color: #888; text-transform: uppercase; letter-spacing: 0.04em; }
+  #sidebar.collapsed { width: 0; border-right: none; opacity: 0; pointer-events: none; }
+  .sb-search-wrap { padding: 12px 10px 8px; position: relative; }
+  .sb-search-wrap svg {
+    position: absolute; left: 20px; top: 50%; transform: translateY(-42%);
+    width: 14px; height: 14px; color: var(--text-muted); pointer-events: none;
+  }
   #sess-search {
-    display: block; width: calc(100% - 1.2rem); margin: 0 0.6rem 0.4rem;
-    padding: 0.35rem 0.6rem; border-radius: 6px; border: 1px solid #3a3a3a;
-    background: #222; color: inherit; font-size: 0.82rem; font-family: inherit;
+    width: 100%; padding: 7px 10px 7px 31px;
+    border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);
+    background: var(--bg-input); color: var(--text-primary);
+    font-size: 13px; font-family: inherit; transition: border-color 0.15s, box-shadow 0.15s;
   }
-  #sess-search:focus { outline: none; border-color: #2b5797; }
-  .sess-bucket { padding: 0.55rem 1rem 0.15rem; font-size: 0.68rem; font-weight: 600;
-                 color: #777; text-transform: uppercase; letter-spacing: 0.05em; }
-  .pin-mark { font-size: 0.68rem; flex-shrink: 0; }
-  #sess-list { flex: 1; overflow-y: auto; padding-bottom: 0.5rem; }
+  #sess-search:focus { outline: none; border-color: var(--accent); box-shadow: var(--shadow-glow); }
+  #sess-search::placeholder { color: var(--text-muted); }
+
+  #sess-list { flex: 1; overflow-y: auto; padding: 2px 8px 14px; }
+  .sess-bucket {
+    padding: 12px 8px 4px; font-size: 11px; font-weight: 600;
+    color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em;
+  }
   .sess {
-    display: flex; align-items: center; gap: 0.3rem; padding: 0.45rem 0.6rem;
-    margin: 0.1rem 0.4rem; border-radius: 8px; cursor: pointer;
-    font-size: 0.85rem; color: #ccc;
+    display: flex; align-items: center; gap: 7px; padding: 7px 9px;
+    margin: 1px 0; border-radius: var(--radius-sm); cursor: pointer;
+    font-size: 13px; color: var(--text-secondary); position: relative;
+    transition: background 0.12s, color 0.12s;
   }
-  .sess:hover { background: #2a2a2a; }
-  .sess.active { background: #333; color: #fff; }
-  .tab { cursor: pointer; padding: 0.2rem 0.5rem; color: #888; transition: color 0.2s; font-weight: 600; }
-  .tab:hover { color: #ccc; }
-  .tab.active { color: #fff; border-bottom: 2px solid #2b5797; }
-  .settings-item { padding: 0.5rem 1rem; cursor: pointer; color: #ccc; font-size: 0.85rem; }
-  .settings-item:hover { background: #2a2a2a; }
-  .settings-item.active { background: #333; color: #fff; }
-  .settings-nav-title { padding: 1rem 1rem 0.4rem; font-size: 0.78rem; font-weight: 600;
-                        color: #888; text-transform: uppercase; letter-spacing: 0.04em; }
-  .settings-subitem { padding: 0.3rem 1rem 0.3rem 1.9rem; cursor: pointer; color: #999; font-size: 0.8rem; }
-  .settings-subitem:hover { color: #fff; background: #2a2a2a; }
-  .settings-cat-blurb { color: #999; font-size: 0.85rem; margin: -0.5rem 0 1.1rem; line-height: 1.4; }
-  .settings-subhead { font-size: 0.85rem; font-weight: 600; color: #aaa; margin: 1.25rem 0 0.75rem;
-                      text-transform: uppercase; letter-spacing: 0.03em; }
-  .preset-btn { background: #333; color: #ddd; border: 1px solid #444; border-radius: 6px;
-                padding: 0.3rem 0.75rem; font-size: 0.8rem; cursor: pointer; }
-  .preset-btn:hover { background: #3d3d3d; border-color: #555; }
+  .sess:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .sess.active { background: var(--bg-active); color: var(--text-primary); font-weight: 500; }
+  .sess.active::before {
+    content: ""; position: absolute; left: 0; top: 7px; bottom: 7px;
+    width: 3px; border-radius: 0 3px 3px 0; background: var(--accent);
+  }
+  .pin-mark { color: var(--accent-text); display: inline-flex; flex-shrink: 0; }
+  .pin-mark svg { width: 12px; height: 12px; }
   .sess-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sess-act { display: none; gap: 0.1rem; flex-shrink: 0; }
+  .sess-act { display: none; gap: 2px; flex-shrink: 0; }
   .sess:hover .sess-act { display: flex; }
-  .sess-act button { background: none; border: none; color: #999; cursor: pointer;
-                     padding: 0 0.2rem; font-size: 0.85rem; line-height: 1; }
-  .sess-act button:hover { color: #fff; }
-  .sess-edit { flex: 1; min-width: 0; font: inherit; background: #222; color: inherit;
-               border: 1px solid #555; border-radius: 4px; padding: 0.1rem 0.3rem; }
-  #sess-empty { padding: 0.4rem 1rem; font-size: 0.8rem; color: #666; font-style: italic; }
-  #statusbar { padding: 0.15rem 1rem 0.3rem; font-size: 0.75rem; color: #888; }
-  #scroll-down {
-    position: fixed; right: 1.5rem; bottom: 5.5rem; display: none;
-    width: 2.4rem; height: 2.4rem; padding: 0; border-radius: 999px;
-    background: #3a3a3a; border: 1px solid #555; font-size: 1.1rem; line-height: 1;
+  .sess-act button {
+    background: transparent; border: none; color: var(--text-muted);
+    padding: 3px; border-radius: 4px; line-height: 1;
   }
-  #scroll-down:hover { background: #454545; }
-  .msg.assistant { position: relative; }
-  .msg-copy {
-    position: absolute; top: 0.35rem; right: 0.35rem; font-size: 0.72rem;
-    padding: 0.12rem 0.45rem; border-radius: 6px; background: #3a3a3a; color: #bbb;
-    border: 1px solid #4a4a4a; opacity: 0; transition: opacity 0.15s;
+  .sess-act button:hover { color: var(--text-primary); background: var(--bg-hover); }
+  .sess-act button svg { width: 13px; height: 13px; }
+  .sess-edit {
+    flex: 1; min-width: 0; font: inherit; background: var(--bg-input); color: var(--text-primary);
+    border: 1px solid var(--accent); border-radius: 5px; padding: 2px 6px; outline: none;
   }
-  .msg.assistant:hover .msg-copy { opacity: 0.85; }
-  .msg-meta { margin-top: 0.5rem; font-size: 0.72rem; color: #888; }
-  .regen-row { margin-top: 0.45rem; }
-  .regen-btn, .retry-btn {
-    font-size: 0.78rem; padding: 0.2rem 0.6rem; background: #3a3a3a; color: #ccc;
-    border: 1px solid #4a4a4a; border-radius: 6px;
+  #sess-empty { padding: 14px 10px; font-size: 12.5px; color: var(--text-muted); font-style: italic; }
+
+  /* --- Views --- */
+  .view { flex: 1; min-width: 0; min-height: 0; display: none; }
+  .view.active { display: flex; }
+
+  /* --- Chat View --- */
+  #view-chat { flex-direction: column; position: relative; }
+  #log-scroller {
+    flex: 1; overflow-y: auto; padding: 22px 18px 16px;
+    scroll-behavior: smooth;
   }
-  .regen-btn:hover, .retry-btn:hover { background: #454545; }
-  .retry-btn { margin-top: 0.45rem; display: block; }
-  #log { flex: 1; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: 0.9rem; }
-  .msg { max-width: 80%; padding: 0.6rem 0.9rem; border-radius: 10px; line-height: 1.45; }
-  .msg.user { align-self: flex-end; background: #2b5797; white-space: pre-wrap; }
-  .msg.assistant { align-self: flex-start; background: #2e2e2e; }
-  .msg.error { align-self: flex-start; background: #5a2323; white-space: pre-wrap; }
-  .progress { align-self: flex-start; font-size: 0.85rem; color: #999; font-style: italic; }
-  .sources { margin-top: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.4rem; }
-  .source-chip {
-    font-size: 0.8rem; padding: 0.15rem 0.55rem; border-radius: 999px;
-    background: #3a3a3a; color: #cfe; text-decoration: none; border: 1px solid #4a4a4a;
+  #log {
+    max-width: 780px; margin: 0 auto;
+    display: flex; flex-direction: column; gap: 20px;
   }
-  .source-chip:hover { background: #454545; }
-  sup.cite { cursor: pointer; color: #8ab4f8; font-size: 0.75em; user-select: none; }
-  sup.cite:hover { text-decoration: underline; }
-  sup.cite-unverified { color: #e0a53f; }
-  .cite-warn { margin-top: 0.3rem; color: #e0a53f; font-size: 0.82rem; }
-  .cite-panel { margin-top: 0.5rem; padding: 0.45rem 0.7rem; border-left: 3px solid #2b5797;
-                background: #262626; border-radius: 6px; font-size: 0.83rem; }
-  .cite-title { font-weight: 600; }
-  .cite-title a { color: #8ab4f8; text-decoration: none; }
-  .cite-title a:hover { text-decoration: underline; }
-  .cite-snip { margin-top: 0.25rem; color: #bbb; font-style: italic; }
-  .followups { margin-top: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.4rem; }
-  .fu-chip { font-size: 0.8rem; padding: 0.25rem 0.7rem; border-radius: 999px;
-             background: none; color: #8ab4f8; border: 1px solid #3d5a86; text-align: left; }
-  .fu-chip:hover { background: #2b3b55; }
-  form { display: flex; gap: 0.5rem; padding: 0.75rem; border-top: 1px solid #333; align-items: flex-end; }
-  textarea#input {
-    flex: 1; padding: 0.6rem 0.8rem; border-radius: 8px; border: 1px solid #444;
-    background: #2a2a2a; color: #e8e8e8; font-size: 1rem; font-family: inherit;
-    resize: none; max-height: 200px; overflow-y: auto; line-height: 1.4;
+
+  /* Empty State */
+  #empty-state {
+    max-width: 680px; margin: 7vh auto 0; text-align: center;
+    display: none; flex-direction: column; align-items: center;
+    animation: fadeUp 0.25s ease;
   }
-  button {
-    padding: 0.6rem 1.1rem; border-radius: 8px; border: none;
-    background: #2b5797; color: white; font-size: 1rem; cursor: pointer;
+  #empty-state.visible { display: flex; }
+  .empty-emblem {
+    width: 50px; height: 50px; border-radius: 15px;
+    background: var(--accent-grad); display: grid; place-items: center;
+    box-shadow: 0 8px 26px rgba(124, 106, 247, 0.32); margin-bottom: 15px;
   }
-  button:disabled { opacity: 0.5; cursor: default; }
-  #send.stop { background: #8a3232; }
-  #send.stop:hover { background: #9c3a3a; }
-  select#effort {
-    padding: 0.6rem 0.5rem; border-radius: 8px; border: 1px solid #444;
-    background: #2a2a2a; color: #aaa; font-size: 0.8rem; font-family: inherit;
-    max-width: 9.5rem; cursor: pointer;
+  #empty-state h1 { margin: 0 0 6px; font-size: 23px; font-weight: 650; letter-spacing: -0.025em; }
+  #empty-sub { margin: 0 0 24px; color: var(--text-secondary); font-size: 14px; }
+  .starter-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; width: 100%; text-align: left;
   }
-  select#effort:focus { outline: none; border-color: #2b5797; }
-  /* --- model reasoning (collapsed by default; it's context, not the answer) --- */
-  details.reasoning { margin: 0.35rem 0 0.5rem; border-left: 2px solid #3d5a86; padding-left: 0.6rem; }
-  details.reasoning > summary { font-size: 0.75rem; color: #8ab4f8; cursor: pointer; list-style: none; }
+  .starter-card {
+    background: var(--bg-surface); border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md); padding: 13px 14px; cursor: pointer;
+    transition: all 0.15s ease; display: flex; flex-direction: column; gap: 3px;
+  }
+  .starter-card:hover {
+    border-color: var(--accent); background: var(--bg-surface-2); transform: translateY(-1px);
+  }
+  .starter-title { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+  .starter-sub { font-size: 12px; color: var(--text-muted); }
+
+  /* Chat Messages */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+  .msg { animation: fadeUp 0.18s ease; }
+  .msg.user {
+    align-self: flex-end; max-width: 82%;
+    background: var(--bg-user-msg); border: 1px solid var(--border-user-msg);
+    color: var(--text-primary); padding: 10px 15px;
+    border-radius: 16px 16px 4px 16px;
+    white-space: pre-wrap; word-wrap: break-word; line-height: 1.5; font-size: 14.5px;
+  }
+  .msg.assistant {
+    align-self: stretch; display: flex; gap: 13px; align-items: flex-start;
+    position: relative; background: transparent; padding: 2px 0;
+  }
+  .ai-avatar {
+    width: 28px; height: 28px; border-radius: 9px;
+    background: var(--bg-surface-2); border: 1px solid var(--border-default);
+    display: grid; place-items: center; flex-shrink: 0; margin-top: 2px;
+    color: var(--accent-text);
+  }
+  .ai-avatar svg { width: 14px; height: 14px; }
+  .ai-body { flex: 1; min-width: 0; }
+  .msg.error {
+    align-self: flex-start; max-width: 90%;
+    background: var(--danger-soft); border: 1px solid rgba(244, 63, 94, 0.3);
+    color: var(--text-primary); padding: 11px 14px; border-radius: var(--radius-md);
+    white-space: pre-wrap; font-size: 13.5px;
+  }
+  .retry-btn { margin-top: 8px; }
+
+  /* Progress / Reconnecting Pill */
+  .progress {
+    align-self: flex-start; display: inline-flex; align-items: center; gap: 9px;
+    padding: 7px 13px; border-radius: var(--radius-pill);
+    background: var(--bg-surface); border: 1px solid var(--border-subtle);
+    font-size: 12.5px; color: var(--text-secondary); animation: fadeUp 0.16s ease;
+  }
+  .progress.reconnecting {
+    border-color: rgba(251, 191, 36, 0.35); background: var(--warning-soft); color: var(--warning);
+  }
+  .pulse-dot {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--accent);
+    animation: pulse 1.3s ease-in-out infinite; flex-shrink: 0;
+  }
+  .progress.reconnecting .pulse-dot { background: var(--warning); }
+  @keyframes pulse {
+    0%, 100% { opacity: 0.35; transform: scale(0.85); }
+    50% { opacity: 1; transform: scale(1.15); }
+  }
+
+  /* Reasoning disclosure */
+  details.reasoning {
+    margin: 0 0 10px; background: var(--bg-surface);
+    border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
+    overflow: hidden; max-width: 780px; width: 100%;
+  }
+  details.reasoning > summary {
+    padding: 7px 12px; font-size: 12.5px; font-weight: 500;
+    color: var(--text-secondary); cursor: pointer; list-style: none;
+    display: flex; align-items: center; gap: 7px;
+  }
   details.reasoning > summary::-webkit-details-marker { display: none; }
-  details.reasoning > summary::before { content: "▸ "; }
-  details.reasoning[open] > summary::before { content: "▾ "; }
+  details.reasoning > summary::before { content: "▸"; color: var(--accent-text); font-size: 11px; }
+  details.reasoning[open] > summary::before { content: "▾"; }
   .reasoning-body {
-    margin-top: 0.35rem; font-size: 0.78rem; color: #999; line-height: 1.5;
-    white-space: pre-wrap; max-height: 18rem; overflow-y: auto;
+    padding: 8px 12px 10px; font-size: 12.5px; color: var(--text-muted);
+    line-height: 1.55; white-space: pre-wrap; max-height: 18rem; overflow-y: auto;
+    border-top: 1px solid var(--border-subtle);
   }
-  .msg.streaming::after { content: "▍"; opacity: 0.7; animation: blink 1s step-start infinite; }
+
+  .msg.streaming .ai-md::after {
+    content: "▍"; color: var(--accent-text); margin-left: 2px;
+    animation: blink 1s step-start infinite;
+  }
   @keyframes blink { 50% { opacity: 0; } }
 
-  /* --- rendered markdown --- */
-  .md p { margin: 0.4em 0; }
-  .md p:first-child { margin-top: 0; }
+  /* Rendered Markdown */
+  .md { font-size: 14.5px; line-height: 1.65; color: var(--text-primary); }
+  .md p { margin: 0 0 10px; }
   .md p:last-child { margin-bottom: 0; }
-  .md ul, .md ol { margin: 0.4em 0; padding-left: 1.4em; }
-  .md li { margin: 0.15em 0; }
-  .md h1, .md h2, .md h3, .md h4 { margin: 0.7em 0 0.35em; line-height: 1.25; }
+  .md ul, .md ol { margin: 6px 0 12px; padding-left: 20px; }
+  .md li { margin-bottom: 4px; }
+  .md h1, .md h2, .md h3, .md h4 { margin: 16px 0 8px; line-height: 1.3; font-weight: 650; letter-spacing: -0.015em; }
   .md h1 { font-size: 1.25em; } .md h2 { font-size: 1.15em; }
   .md h3 { font-size: 1.05em; } .md h4 { font-size: 1em; }
-  .md blockquote { margin: 0.4em 0; padding: 0.1em 0.8em; border-left: 3px solid #555; color: #bbb; }
-  .md hr { border: none; border-top: 1px solid #444; margin: 0.7em 0; }
-  .md a { color: #8ab4f8; }
-  .md table { border-collapse: collapse; margin: 0.5em 0; display: block; overflow-x: auto; max-width: 100%; }
-  .md th, .md td { border: 1px solid #4a4a4a; padding: 0.3em 0.7em; text-align: left; }
-  .md th { background: #383838; }
-  .md code { background: #3a3a3a; padding: 0.1em 0.35em; border-radius: 4px; font-size: 0.9em;
-             font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-  .md pre { margin: 0; padding: 0.7em 0.9em; overflow-x: auto; background: #191919;
-            border-radius: 8px; border: 1px solid #383838; }
-  .md pre code { background: none; padding: 0; font-size: 0.85em; line-height: 1.5; }
-  .codewrap { position: relative; margin: 0.5em 0; }
+  .md blockquote {
+    margin: 10px 0; padding: 6px 14px; border-left: 3px solid var(--accent);
+    background: var(--bg-surface); border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    color: var(--text-secondary);
+  }
+  .md hr { border: none; border-top: 1px solid var(--border-subtle); margin: 14px 0; }
+  .md a { color: var(--accent-text); text-decoration: none; }
+  .md a:hover { text-decoration: underline; }
+  .md table {
+    border-collapse: collapse; margin: 12px 0; display: block; overflow-x: auto; max-width: 100%;
+    font-size: 13.5px;
+  }
+  .md th, .md td { border: 1px solid var(--border-default); padding: 6px 11px; text-align: left; }
+  .md th { background: var(--bg-surface); font-weight: 600; }
+  .md code {
+    font-family: var(--font-mono); font-size: 0.87em;
+    background: var(--bg-surface-2); border: 1px solid var(--border-subtle);
+    padding: 1px 5px; border-radius: 5px; color: var(--accent-text);
+  }
+  .codewrap {
+    position: relative; margin: 12px 0; border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle); background: var(--bg-code); overflow: hidden;
+  }
+  .code-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 5px 10px 5px 12px; background: var(--bg-surface);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .code-lang { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-muted); }
   .code-copy {
-    position: absolute; top: 0.4em; right: 0.4em; font-size: 0.75rem;
-    padding: 0.15rem 0.5rem; border-radius: 6px; background: #333; color: #ccc;
-    border: 1px solid #4a4a4a; opacity: 0.7;
+    border: none; background: transparent; color: var(--text-secondary);
+    font-size: 11.5px; padding: 2px 7px; border-radius: 5px;
   }
-  .code-copy:hover { opacity: 1; }
-  .code-lang { position: absolute; top: 0.5em; right: 4.2em; font-size: 0.7rem; color: #777; }
-  .tok-kw { color: #c792ea; }
-  .tok-str { color: #a5d6a7; }
-  .tok-com { color: #808080; font-style: italic; }
-  .tok-num { color: #f2b06e; }
+  .code-copy:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .md pre { margin: 0; padding: 12px 14px; overflow-x: auto; background: transparent; border: none; }
+  .md pre code {
+    background: none; border: none; padding: 0; color: var(--text-primary);
+    font-size: 12.5px; line-height: 1.55;
+  }
+  .tok-kw { color: var(--tok-kw); }
+  .tok-str { color: var(--tok-str); }
+  .tok-com { color: var(--tok-com); font-style: italic; }
+  .tok-num { color: var(--tok-num); }
 
-  /* --- view layout (moved from inline attrs so the mobile breakpoint can override) --- */
-  #tabs { flex: 1; display: flex; gap: 1rem; align-items: center; margin-left: 1rem; min-width: 0; }
-  #view-settings { flex: 1; flex-direction: row; min-height: 0; }
-  #settings-sidebar { width: 240px; flex-shrink: 0; border-right: 1px solid #333; overflow-y: auto; }
-  #settings-editor-container { flex: 1; display: flex; flex-direction: column; padding: 1rem; overflow-y: auto; min-width: 0; }
-  #settings-form { flex: 1; flex-direction: column; max-width: 800px; }
-  #ingest-panel { flex: 1; flex-direction: column; max-width: 800px; min-height: 0; }
-  #view-logs { flex: 1; flex-direction: row; min-height: 0; }
-  #logs-sidebar { width: 280px; flex-shrink: 0; border-right: 1px solid #333; overflow-y: auto; }
-  #view-simulator { flex: 1; flex-direction: row; min-height: 0; overflow: hidden; }
-  #sim-left { flex: 1; display: flex; flex-direction: column; padding: 1.5rem; border-right: 1px solid #333; overflow-y: auto; min-width: 0; }
-  #sim-right { flex: 1; display: flex; flex-direction: column; padding: 1.5rem; overflow-y: auto; background: #1a1a1a; min-width: 0; }
+  /* Citations, Sources, Consolidated Footer, Follow-ups */
+  sup.cite {
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 10.5px; font-weight: 600; min-width: 18px; height: 17px; padding: 0 4px;
+    margin: 0 2px; vertical-align: super; border-radius: 5px;
+    background: var(--accent-soft); color: var(--accent-text);
+    cursor: pointer; user-select: none; transition: all 0.14s;
+  }
+  sup.cite:hover { background: var(--accent); color: #fff; }
+  sup.cite-unverified { background: var(--warning-soft); color: var(--warning); }
+  sup.cite-unverified:hover { background: var(--warning); color: #111; }
+  .cite-panel {
+    margin: 12px 0; padding: 11px 14px; border-radius: var(--radius-md);
+    background: var(--bg-surface); border: 1px solid var(--border-default);
+    border-left: 3px solid var(--accent); font-size: 13px; animation: fadeUp 0.15s ease;
+  }
+  .cite-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .cite-title { font-weight: 600; }
+  .cite-title a { color: var(--accent-text); text-decoration: none; }
+  .cite-title a:hover { text-decoration: underline; }
+  .cite-pill {
+    font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: var(--radius-pill);
+  }
+  .cite-pill.ok { background: var(--success-soft); color: var(--success); }
+  .cite-pill.warn { background: var(--warning-soft); color: var(--warning); }
+  .cite-snip { margin-top: 5px; color: var(--text-secondary); font-style: italic; font-size: 12.5px; }
+  .cite-warn { margin-top: 5px; color: var(--warning); font-size: 12px; }
 
-  @media (prefers-color-scheme: light) {
-    body { background: #fafafa; color: #1a1a1a; }
-    header { border-color: #ddd; }
-    #sidebar { background: #f0f0f0; border-color: #ddd; }
-    #sess-search { background: #fff; border-color: #ccc; }
-    .sess { color: #333; }
-    .sess:hover { background: #e2e2e2; }
-    .sess.active { background: #dcdcdc; color: #000; }
-    .sess-act button { color: #777; }
-    .sess-act button:hover { color: #000; }
-    .sess-act button:hover { color: #000; }
-    .sess-edit { background: #fff; border-color: #bbb; }
-    #sb-toggle { background: #e4e4e4; color: #1a1a1a; }
-    #sb-toggle:hover { background: #d8d8d8; }
-    .tab { color: #777; }
-    .tab:hover { color: #333; }
-    .tab.active { color: #000; border-bottom-color: #2b5797; }
-    .settings-item { color: #333; }
-    .settings-item:hover { background: #e2e2e2; }
-    .settings-item.active { background: #dcdcdc; color: #000; }
-    #settings-sidebar { background: #f0f0f0; border-color: #ddd; }
-    #logs-sidebar, #sim-left { border-color: #ddd; }
-    #sim-right { background: #f0f0f0; }
-    #settings-textarea { background: #fff; color: #1a1a1a; border-color: #ccc; }
-    .settings-section { background: #fff; border-color: #e2e2e2; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
-    .settings-section-title { color: #111; border-color: #eee; }
-    .form-label { color: #111; }
-    .form-input, .form-select { background: #fafafa; color: #111; border-color: #ccc; }
-    .form-comment { color: #666; }
-    .settings-subitem { color: #666; }
-    .settings-subitem:hover { color: #000; background: #e2e2e2; }
-    .settings-cat-blurb { color: #666; }
-    .settings-subhead { color: #555; }
-    .preset-btn { background: #e8e8e8; color: #333; border-color: #ccc; }
-    .preset-btn:hover { background: #ddd; border-color: #bbb; }
-    .slider { background-color: #ccc; }
-    #sb-toggle:hover { background: #d8d8d8; }
-    .msg.assistant { background: #eee; }
-    .msg.error { background: #fbdede; }
-    .source-chip { background: #e4e4e4; color: #245; border-color: #ccc; }
-    sup.cite { color: #1a56b0; }
-    sup.cite-unverified { color: #b8791a; }
-    .cite-warn { color: #b8791a; }
-    .cite-panel { background: #f0f0f0; border-left-color: #1a56b0; }
-    .cite-title a { color: #1a56b0; }
-    .cite-snip { color: #555; }
-    .fu-chip { color: #1a56b0; border-color: #9db8dd; }
-    .fu-chip:hover { background: #e2ebf7; }
-    textarea#input { background: #fff; color: #1a1a1a; border-color: #ccc; }
-    select#effort { background: #fafafa; color: #555; border-color: #ccc; }
-    details.reasoning { border-left-color: #9db8dd; }
-    details.reasoning > summary { color: #1a56b0; }
-    .reasoning-body { color: #666; }
-    form { border-color: #ddd; }
-    .md blockquote { border-color: #bbb; color: #555; }
-    .md hr { border-top-color: #ddd; }
-    .md a { color: #1a56b0; }
-    .md th, .md td { border-color: #ccc; }
-    .md th { background: #e8e8e8; }
-    .md code { background: #e4e4e4; }
-    .md pre { background: #f0f0f0; border-color: #ddd; }
-    .code-copy { background: #e0e0e0; color: #333; border-color: #ccc; }
-    .tok-kw { color: #7c4dbd; } .tok-str { color: #2e7d32; }
-    .tok-com { color: #999; } .tok-num { color: #b26a00; }
-    #new-chat, #export-btn { background: #e4e4e4; color: #1a1a1a; }
-    #new-chat:hover, #export-btn:hover { background: #d8d8d8; }
-    #export-menu { background: #fff; border-color: #ccc; box-shadow: 0 4px 14px rgba(0,0,0,0.12); }
-    #export-menu button:hover { background: #eee; }
-    #scroll-down { background: #e4e4e4; color: #1a1a1a; border-color: #ccc; }
-    .msg-copy, .regen-btn, .retry-btn { background: #e0e0e0; color: #333; border-color: #ccc; }
-    .regen-btn:hover, .retry-btn:hover, #scroll-down:hover { background: #d8d8d8; }
+  .sources { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .source-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; padding: 3px 9px; border-radius: var(--radius-pill);
+    background: var(--bg-surface); color: var(--text-secondary);
+    text-decoration: none; border: 1px solid var(--border-subtle); transition: all 0.14s;
+  }
+  .source-chip:hover { border-color: var(--accent); color: var(--accent-text); background: var(--accent-soft); }
+  .source-chip svg { width: 12px; height: 12px; color: var(--accent-text); }
+
+  .msg-footer {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 8px; margin-top: 10px; padding-top: 8px;
+    border-top: 1px solid var(--border-subtle);
+  }
+  .msg-actions { display: flex; align-items: center; gap: 3px; }
+  .msg-copy, .regen-btn, .fb-btn {
+    border: none; background: transparent; color: var(--text-muted);
+    padding: 4px 7px; border-radius: 6px; font-size: 12px;
+  }
+  .msg-copy:hover, .regen-btn:hover, .fb-btn:hover {
+    background: var(--bg-hover); color: var(--text-primary);
+  }
+  .fb-btn.on { color: var(--accent-text); background: var(--accent-soft); }
+  .msg-meta { font-size: 11.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+  .followups { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 7px; }
+  .fu-chip {
+    font-size: 12.5px; padding: 6px 12px; border-radius: var(--radius-pill);
+    background: var(--bg-surface); color: var(--text-secondary);
+    border: 1px solid var(--border-default); text-align: left; white-space: normal;
+  }
+  .fu-chip:hover { border-color: var(--accent); color: var(--text-primary); background: var(--accent-soft); }
+  .fu-chip svg { width: 13px; height: 13px; color: var(--accent-text); }
+
+  /* Floating Scroll-to-Bottom */
+  #scroll-down {
+    position: absolute; right: 24px; bottom: 118px; display: none; z-index: 10;
+    width: 36px; height: 36px; padding: 0; border-radius: 50%;
+    background: var(--bg-surface-2); border: 1px solid var(--border-default);
+    color: var(--text-primary); box-shadow: var(--shadow-md);
+  }
+  #scroll-down:hover { border-color: var(--accent); color: var(--accent-text); }
+
+  /* Floating Composer */
+  .composer-wrap {
+    padding: 8px 18px calc(14px + env(safe-area-inset-bottom));
+    background: linear-gradient(to top, var(--bg-app) 76%, transparent);
+  }
+  form#form {
+    max-width: 780px; margin: 0 auto;
+    background: var(--bg-surface); border: 1px solid var(--border-default);
+    border-radius: var(--radius-xl); padding: 11px 13px 9px;
+    box-shadow: var(--shadow-md); display: flex; flex-direction: column; gap: 8px;
+    transition: border-color 0.16s, box-shadow 0.16s;
+  }
+  form#form:focus-within { border-color: var(--accent); box-shadow: var(--shadow-md), var(--shadow-glow); }
+  textarea#input {
+    width: 100%; padding: 2px 2px; border: none; background: transparent;
+    color: var(--text-primary); font-size: 14.5px; font-family: inherit;
+    resize: none; max-height: 180px; overflow-y: auto; line-height: 1.5; outline: none;
+  }
+  textarea#input::placeholder { color: var(--text-muted); }
+  .composer-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .composer-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+  .effort-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: var(--bg-surface-2); border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-pill); padding: 3px 9px; color: var(--text-secondary);
+  }
+  .effort-pill svg { width: 12px; height: 12px; color: var(--accent-text); flex-shrink: 0; }
+  select#effort {
+    background: transparent; border: none; color: var(--text-primary);
+    font-size: 12px; font-family: inherit; cursor: pointer; outline: none;
+  }
+  select#effort option { background: var(--bg-surface); color: var(--text-primary); }
+  #ctx-badge { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #send {
+    width: 34px; height: 34px; padding: 0; border-radius: 10px;
+    background: var(--accent-grad); border: none; color: #fff;
+    box-shadow: 0 2px 10px rgba(124, 106, 247, 0.32); flex-shrink: 0;
+  }
+  #send:hover:not(:disabled) { filter: brightness(1.08); transform: scale(1.03); }
+  #send.stop { background: var(--danger); box-shadow: 0 2px 10px rgba(244, 63, 94, 0.35); }
+
+  /* --- Settings, Ingestion, Connections --- */
+  #view-settings { flex-direction: row; }
+  #settings-sidebar {
+    width: 248px; flex-shrink: 0; background: var(--bg-sidebar);
+    border-right: 1px solid var(--border-subtle); overflow-y: auto; padding: 10px 8px 20px;
+  }
+  .settings-nav-title {
+    padding: 12px 10px 5px; font-size: 11px; font-weight: 600;
+    color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em;
+  }
+  .settings-nav-title:first-child { padding-top: 4px; }
+  .settings-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 10px; border-radius: var(--radius-sm); cursor: pointer;
+    color: var(--text-secondary); font-size: 13px; transition: all 0.12s;
+  }
+  .settings-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .settings-item.active { background: var(--bg-active); color: var(--text-primary); font-weight: 500; }
+  .settings-item svg { width: 15px; height: 15px; opacity: 0.75; flex-shrink: 0; }
+  .settings-item.active svg { color: var(--accent-text); opacity: 1; }
+  .settings-subitem {
+    padding: 5px 10px 5px 30px; border-radius: var(--radius-sm);
+    cursor: pointer; color: var(--text-muted); font-size: 12.5px; transition: all 0.12s;
+  }
+  .settings-subitem:hover { color: var(--text-primary); background: var(--bg-hover); }
+
+  #settings-editor-container {
+    flex: 1; display: flex; flex-direction: column; padding: 22px 26px;
+    overflow-y: auto; min-width: 0; position: relative;
+  }
+  #settings-form, #ingest-panel, #connections-panel {
+    width: 100%; max-width: 820px; margin: 0 auto; flex-direction: column;
+  }
+  #settings-textarea {
+    flex: 1; min-height: 60vh; font-family: var(--font-mono); font-size: 13px; line-height: 1.55;
+    background: var(--bg-code); color: var(--text-primary);
+    border: 1px solid var(--border-default); padding: 14px; resize: none; border-radius: var(--radius-md);
+  }
+  #settings-textarea:focus { outline: none; border-color: var(--accent); box-shadow: var(--shadow-glow); }
+
+  .settings-section {
+    margin-bottom: 16px; background: var(--bg-surface);
+    border-radius: var(--radius-lg); padding: 20px;
+    border: 1px solid var(--border-subtle);
+  }
+  .settings-section-title {
+    font-size: 15.5px; font-weight: 650; margin-bottom: 10px;
+    color: var(--text-primary); padding-bottom: 10px;
+    border-bottom: 1px solid var(--border-subtle);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .settings-cat-blurb { color: var(--text-secondary); font-size: 12.5px; margin: -2px 0 14px; line-height: 1.45; }
+  .settings-subhead {
+    font-size: 11.5px; font-weight: 650; color: var(--accent-text);
+    margin: 18px 0 8px; text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  .form-group {
+    padding: 10px 0; border-bottom: 1px solid var(--border-subtle);
+  }
+  .form-group:last-child { border-bottom: none; padding-bottom: 0; }
+  .form-header { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+  .form-info { flex: 1 1 240px; min-width: 200px; }
+  .form-label { font-weight: 500; font-size: 13.5px; color: var(--text-primary); display: block; }
+  .form-comment { font-size: 12px; color: var(--text-muted); margin-top: 2px; line-height: 1.45; }
+  .form-input, .form-select {
+    padding: 7px 10px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border-default); background: var(--bg-input);
+    color: var(--text-primary); font-family: inherit; font-size: 13px;
+    transition: border-color 0.15s, box-shadow 0.15s; min-width: 160px;
+  }
+  .form-input:focus, .form-select:focus { outline: none; border-color: var(--accent); box-shadow: var(--shadow-glow); }
+
+  /* Toggle Switch */
+  .switch { position: relative; display: inline-block; width: 40px; height: 22px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; cursor: pointer; inset: 0;
+    background: var(--border-strong); transition: 0.2s; border-radius: 99px;
+  }
+  .slider:before {
+    position: absolute; content: ""; height: 16px; width: 16px; left: 3px; top: 3px;
+    background: #fff; transition: 0.2s; border-radius: 50%; box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  }
+  input:checked + .slider { background: var(--accent); }
+  input:checked + .slider:before { transform: translateX(18px); }
+
+  .preset-btn {
+    background: var(--bg-surface-2); color: var(--text-secondary);
+    border: 1px solid var(--border-default); border-radius: var(--radius-sm);
+    padding: 5px 11px; font-size: 12px;
+  }
+  .preset-btn:hover { border-color: var(--accent); color: var(--accent-text); background: var(--accent-soft); }
+
+  /* Segmented Radio Pills (Run Ingestion) */
+  .seg-radio-group {
+    display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px;
+    background: var(--bg-input); border: 1px solid var(--border-default); border-radius: var(--radius-sm);
+  }
+  .seg-radio {
+    position: relative; cursor: pointer; padding: 5px 10px; border-radius: 5px;
+    font-size: 12.5px; font-weight: 500; color: var(--text-secondary); transition: all 0.14s;
+  }
+  .seg-radio input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg-radio:has(input:checked) { background: var(--accent); color: #fff; }
+  .seg-radio:hover:not(:has(input:checked)) { color: var(--text-primary); background: var(--bg-hover); }
+
+  /* Sticky Save Dock */
+  #settings-save-row {
+    position: sticky; bottom: 0; z-index: 15;
+    width: 100%; max-width: 820px; margin: 14px auto 0;
+    background: var(--bg-surface-2); border: 1px solid var(--border-default);
+    border-radius: var(--radius-md); padding: 10px 14px;
+    display: flex; justify-content: space-between; gap: 12px; align-items: center;
+    box-shadow: var(--shadow-md);
+  }
+  #settings-status { font-size: 12.5px; color: var(--text-secondary); }
+
+  /* Terminal / Log Boxes */
+  .term-box {
+    background: var(--bg-code); padding: 14px; border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle); color: var(--text-secondary);
+    white-space: pre-wrap; font-family: var(--font-mono); font-size: 12.5px;
+    line-height: 1.6; overflow-y: auto;
+  }
+  .chat-disc-box {
+    max-height: 240px; overflow-y: auto; background: var(--bg-code);
+    border: 1px solid var(--border-subtle); border-radius: var(--radius-sm);
+    padding: 6px; font-size: 12.5px;
+  }
+  .chat-disc-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 5px 8px; border-radius: 5px;
+  }
+  .chat-disc-row:hover { background: var(--bg-hover); }
+  .chat-disc-meta { color: var(--text-muted); font-size: 11.5px; font-family: var(--font-mono); }
+
+  /* --- Logs View --- */
+  #view-logs { flex-direction: row; }
+  #logs-sidebar {
+    width: 268px; flex-shrink: 0; background: var(--bg-sidebar);
+    border-right: 1px solid var(--border-subtle); overflow-y: auto; padding: 10px 8px;
+  }
+  .logs-main { flex: 1; display: flex; flex-direction: column; padding: 18px 22px; min-height: 0; gap: 12px; }
+  .logs-toolbar {
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    background: var(--bg-surface); border: 1px solid var(--border-subtle);
+    padding: 10px 14px; border-radius: var(--radius-md);
   }
 
-  /* --- touch: hover-gated controls need to stay visible without a mouse --- */
+  /* --- Simulator View --- */
+  #view-simulator { flex-direction: row; overflow: hidden; }
+  #sim-left, #sim-right {
+    flex: 1; display: flex; flex-direction: column; padding: 20px 24px;
+    overflow-y: auto; min-width: 0; gap: 12px;
+  }
+  #sim-left { border-right: 1px solid var(--border-subtle); }
+  #sim-right { background: var(--bg-sidebar); }
+
+  /* --- Obsidian View --- */
+  #view-obsidian { position: relative; }
+  #obsidian-insecure-warning {
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    width: 100%; height: 100%; padding: 24px;
+  }
+  .obs-card {
+    max-width: 460px; text-align: center; background: var(--bg-surface);
+    border: 1px solid var(--border-subtle); border-radius: var(--radius-xl);
+    padding: 32px 26px; box-shadow: var(--shadow-md);
+  }
+
+  /* --- Touch devices --- */
   @media (hover: none) {
     .sess-act { display: flex; }
-    .sess-act button { padding: 0.15rem 0.4rem; font-size: 1rem; }
-    .msg-copy { opacity: 0.7; }
+    .sess-act button { padding: 4px 5px; }
   }
 
-  /* --- mobile layout --- */
-  @media (max-width: 700px) {
-    header { flex-wrap: wrap; padding: 0.5rem 0.75rem; }
+  /* --- Mobile Responsive --- */
+  @media (max-width: 820px) {
+    #vault-pill, .kbd { display: none; }
+  }
+  @media (max-width: 720px) {
+    header { height: auto; flex-wrap: wrap; padding: 8px 10px; gap: 8px; }
     #tabs {
-      flex: 1 1 100%; order: 10; margin-left: 0; gap: 0.25rem;
-      overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+      flex: 1 1 100%; order: 10; overflow-x: auto; scrollbar-width: none;
+      -webkit-overflow-scrolling: touch; justify-content: flex-start;
     }
     #tabs::-webkit-scrollbar { display: none; }
-    .tab { white-space: nowrap; padding: 0.4rem 0.5rem; }
+    .tab { padding: 6px 10px; font-size: 12.5px; }
 
     #sidebar {
       position: fixed; left: 0; top: 0; bottom: 0; height: 100dvh;
-      width: min(80vw, 300px); z-index: 30;
-      box-shadow: 4px 0 18px rgba(0,0,0,0.45);
+      width: min(82vw, 300px); z-index: 35; box-shadow: var(--shadow-md);
     }
+    #sidebar.collapsed { width: 0; }
 
-    .msg { max-width: 92%; }
-    #log { padding: 0.75rem; }
-    form { padding: 0.5rem; }
-    #send { padding: 0.6rem 0.9rem; }
-    #scroll-down { right: 0.75rem; }
-    #sess-search, .form-input, .form-select { font-size: 16px; }
+    #log-scroller { padding: 14px 12px 10px; }
+    .composer-wrap { padding: 6px 10px calc(10px + env(safe-area-inset-bottom)); }
+    textarea#input, #sess-search, .form-input, .form-select { font-size: 16px; } /* prevents iOS zoom */
+    .starter-grid { grid-template-columns: 1fr; }
+    .msg.user { max-width: 90%; }
+    #scroll-down { right: 14px; bottom: 110px; }
 
     #view-settings { flex-direction: column; }
     #settings-sidebar {
-      width: 100%; max-height: 38vh; flex-shrink: 0;
-      border-right: none; border-bottom: 1px solid #333;
+      width: 100%; max-height: 34vh; border-right: none;
+      border-bottom: 1px solid var(--border-subtle);
     }
-    #settings-editor-container { padding: 0.75rem; }
-    .settings-section { padding: 0.9rem; }
+    #settings-editor-container { padding: 14px 12px; }
+    .settings-section { padding: 14px; }
 
     #view-logs { flex-direction: column; }
     #logs-sidebar {
-      width: 100%; max-height: 30vh; flex-shrink: 0;
-      border-right: none; border-bottom: 1px solid #333;
+      width: 100%; max-height: 28vh; border-right: none;
+      border-bottom: 1px solid var(--border-subtle);
     }
+    .logs-main { padding: 12px; }
 
     #view-simulator { flex-direction: column; overflow-y: auto; }
-    #sim-left, #sim-right { flex: none; overflow-y: visible; border-right: none; }
-    #sim-left { border-bottom: 1px solid #333; padding: 1rem; }
-    #sim-right { padding: 1rem; }
-    #sim-input { min-height: 40vh; }
+    #sim-left, #sim-right { flex: none; overflow-y: visible; border-right: none; padding: 14px; }
+    #sim-left { border-bottom: 1px solid var(--border-subtle); }
+    #sim-input { min-height: 36vh; }
+  }
+  @media (max-width: 480px) {
+    #export-btn span { display: none; }
+    #export-btn { padding: 6px 8px; }
+    #new-chat { padding: 6px 10px; font-size: 12.5px; }
+    #brand-name { font-size: 13.5px; }
   }
 </style>
 </head>
 <body>
 <div id="app">
-<aside id="sidebar">
-  <div id="sidebar-head">Chats</div>
-  <input id="sess-search" type="search" placeholder="Search chats..." autocomplete="off">
-  <div id="sess-list"></div>
-</aside>
-<div id="main">
-<header>
-  <button id="sb-toggle" type="button" title="Toggle history sidebar">&#9776;</button>
-  <div id="brand"><img src="icons/icon-32.png" alt=""><span>Vault Chat</span></div>
-  <div id="tabs">
-    <span class="tab active" data-view="view-chat">Chat</span>
-    <span class="tab" data-view="view-settings">Settings</span>
-    <span class="tab" data-view="view-logs">Logs</span>
-    <span class="tab" data-view="view-simulator">Test Simulator</span>
-    <span class="tab" data-view="view-obsidian">Obsidian</span>
-  </div>
-  <div id="export-wrap">
-    <button id="export-btn" type="button" title="Download this conversation">Export</button>
-    <div id="export-menu" hidden>
-      <button type="button" data-fmt="md">Markdown (.md)</button>
-      <button type="button" data-fmt="json">JSON (.json)</button>
-    </div>
-  </div>
-  <button id="new-chat" type="button" title="Start a fresh conversation (Ctrl/Cmd+K)">New chat</button>
-</header>
-<div id="view-chat" class="view active" style="flex: 1; display: flex; flex-direction: column; min-height: 0;">
-  <div id="log"></div>
-  <button id="scroll-down" type="button" title="Jump to newest">&#8595;</button>
-  <div id="statusbar"><span id="ctx-badge"></span></div>
-  <form id="form">
-    <textarea id="input" rows="1" autocomplete="off"
-              placeholder="Ask your vault anything...  (Enter to send, Shift+Enter for a new line)"></textarea>
-    <select id="effort" title="How hard the model thinks before answering. More effort costs more tokens and takes longer.">
-      <option value="default">Effort: default</option>
-      <option value="off">Effort: off</option>
-      <option value="minimal">Effort: minimal</option>
-      <option value="low">Effort: low</option>
-      <option value="medium">Effort: medium</option>
-      <option value="high">Effort: high</option>
-      <option value="max">Effort: max</option>
-    </select>
-    <button id="send" type="submit">Send</button>
-  </form>
-</div>
-<div id="view-settings" class="view" style="display:none;">
-  <div id="settings-sidebar">
-    <div class="settings-nav-title">Actions</div>
-    <div id="ingest-action" class="settings-item">Run Email Ingestion</div>
-    <div id="connections-action" class="settings-item">Connections (Telegram / WhatsApp)</div>
-    <div class="settings-nav-title">Settings</div>
-    <div id="settings-all-item" class="settings-item">All Settings</div>
-    <div id="settings-cat-list" style="display: flex; flex-direction: column;"></div>
-    <div class="settings-nav-title">Review Proposals</div>
-    <div id="proposed-list" style="display: flex; flex-direction: column;"></div>
-    <div class="settings-nav-title">Advanced</div>
-    <div id="settings-list" style="display: flex; flex-direction: column;"></div>
-  </div>
-  <div id="settings-editor-container">
-    <textarea id="settings-textarea" spellcheck="false" style="flex:1; font-family: monospace; font-size: 0.9rem; background: #2a2a2a; color: #e8e8e8; border: 1px solid #444; padding: 0.75rem; resize: none; border-radius: 8px;"></textarea>
-    <div id="settings-form" style="display:none;"></div>
-    <div id="ingest-panel" style="display:none;">
-      <div class="settings-section">
-        <div class="settings-section-title" id="ingest-title">Run Ingestion</div>
-        <div class="form-group">
-          <div class="form-header">
-            <div>
-              <label class="form-label">Source</label>
-              <div class="form-comment">Which mailbox to ingest right now, instead of waiting for the nightly cron run.</div>
-            </div>
-            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-              <label style="cursor:pointer;"><input type="radio" name="ingest-source" value="personal" checked> Personal Email</label>
-              <label style="cursor:pointer;"><input type="radio" name="ingest-source" value="digest"> Work Digest</label>
-              <label style="cursor:pointer;"><input type="radio" name="ingest-source" value="telegram"> Telegram</label>
-              <label style="cursor:pointer;"><input type="radio" name="ingest-source" value="whatsapp"> WhatsApp</label>
-            </div>
-          </div>
-        </div>
-        <p class="form-comment" id="ingest-desc" style="margin-top: 0;"></p>
-
-        <div id="ingest-opts-personal">
-        <div class="form-group">
-          <div class="form-header">
-            <div>
-              <label class="form-label" for="ingest-lookback">Lookback (days)</label>
-              <div class="form-comment">Ingest mail from this many days ago until now. Leave empty to keep the current watermark (just "run tonight's job now"). Can't be combined with a date window.</div>
-            </div>
-            <input id="ingest-lookback" class="form-input" type="number" min="0" step="1" placeholder="e.g. 7" style="width: 120px;">
-          </div>
-        </div>
-        <div class="form-group">
-          <div class="form-header">
-            <div>
-              <label class="form-label" for="ingest-start">Start date</label>
-              <div class="form-comment">Only ingest mail received on/after this date (local time). Runs as a one-shot window: the nightly watermark is not used and not moved.</div>
-            </div>
-            <input id="ingest-start" class="form-input" type="date" style="width: 160px;">
-          </div>
-        </div>
-        <div class="form-group">
-          <div class="form-header">
-            <div>
-              <label class="form-label" for="ingest-end">End date</label>
-              <div class="form-comment">Last day of the window, inclusive. Requires a start date; leave empty for "until now".</div>
-            </div>
-            <input id="ingest-end" class="form-input" type="date" style="width: 160px;">
-          </div>
-        </div>
-        <div class="form-group">
-          <div class="form-header">
-            <div>
-              <label class="form-label">Drain backlog</label>
-              <div class="form-comment">Each pass handles up to 25 emails; repeat passes until nothing new remains (capped at 20 passes).</div>
-            </div>
-            <label class="switch"><input id="ingest-drain" type="checkbox" checked><span class="slider"></span></label>
-          </div>
-        </div>
-        </div>
-
-        <div id="ingest-opts-digest" style="display:none;">
-        <div class="form-group">
-          <div class="form-header">
-            <div>
-              <label class="form-label" for="ingest-work-date">Work date (optional)</label>
-              <div class="form-comment">Backfill a specific day: forces the filing date and the idempotency marker. Leave empty to let the agent infer the date from the digest. Note: only affects an in-flight batch — a digest already recorded in the ledger is not re-fetched.</div>
-            </div>
-            <input id="ingest-work-date" class="form-input" type="date" style="width: 160px;">
-          </div>
-        </div>
-        </div>
-
-        <div class="form-group">
-          <div class="form-header">
-            <div>
-              <label class="form-label">Dry run</label>
-              <div class="form-comment" id="ingest-dry-comment">Propose only (staging/proposed.md), don't write to the vault.</div>
-            </div>
-            <label class="switch"><input id="ingest-dry-run" type="checkbox" checked><span class="slider"></span></label>
-          </div>
-        </div>
-        <div style="display: flex; gap: 1rem; align-items: center; margin-top: 0.5rem;">
-          <button id="ingest-run" style="background: #2b5797; color: white; padding: 0.6rem 1.2rem; border-radius: 6px; border: none; font-weight: bold; cursor: pointer;">Start Ingestion</button>
-          <button id="ingest-stop" style="background: #8b2d2d; color: white; padding: 0.6rem 1.2rem; border-radius: 6px; border: none; font-weight: bold; cursor: pointer;" disabled>Stop</button>
-          <span id="ingest-status" style="color: #888; font-size: 0.9rem;"></span>
-        </div>
-        <details id="ledger-tool" style="margin-top: 0.9rem;">
-          <summary style="cursor:pointer; color:#8ab; font-size:0.9rem;">Processed-IDs ledger — remove an entry to re-process it</summary>
-          <p class="form-comment" style="margin:0.5rem 0;">The ledger records every message already filed for the selected source; the fetcher skips anything listed here. Remove an entry and the next ingestion run picks that message up again. The pre-change ledger is kept as a .bak next to it.</p>
-          <div style="display:flex; gap:0.6rem; align-items:center; margin-bottom:0.5rem; flex-wrap:wrap;">
-            <button id="ledger-load" style="background:#2b5797; color:white; padding:0.4rem 0.9rem; border:none; border-radius:6px; cursor:pointer;">Load last 100</button>
-            <button id="ledger-remove" style="background:#8b2d2d; color:white; padding:0.4rem 0.9rem; border:none; border-radius:6px; cursor:pointer;" disabled>Remove selected</button>
-            <span id="ledger-status" class="form-comment"></span>
-          </div>
-          <div id="ledger-list" style="display:none; max-height:260px; overflow-y:auto; flex-direction:column; gap:2px; font-family:monospace; font-size:0.78rem; background:#0a0a0a; border:1px solid #333; border-radius:6px; padding:0.5rem;"></div>
-        </details>
+  <header>
+    <div class="hdr-left">
+      <button id="sb-toggle" class="btn-ghost" type="button" title="Toggle chat history">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+      </button>
+      <div id="brand">
+        <img src="icons/icon-32.png" alt="">
+        <span id="brand-name">Vault Chat</span>
       </div>
-      <h3 style="margin: 0.5rem 0;">Execution Log</h3>
-      <div id="ingest-log" style="flex: 1; min-height: 200px; background: #000; padding: 1rem; border-radius: 8px; border: 1px solid #333; color: #bbb; white-space: pre-wrap; font-family: monospace; font-size: 0.8rem; overflow-y: auto;"></div>
+      <span id="vault-pill"></span>
     </div>
 
-    <div id="connections-panel" style="display:none; flex-direction:column; gap:1rem; overflow-y:auto;">
-      <!-- Telegram -->
-      <div class="settings-section">
-        <div class="settings-section-title">Telegram</div>
-        <p class="form-comment" style="margin-top:0;">Log in with your Telegram account so the nightly job can read your chats (read-only). You need an API ID and hash from <span style="color:#8ab">my.telegram.org</span> saved in the Telegram settings card first. Telegram will send a login code to your app.</p>
-        <p id="tg-status" style="font-size:0.9rem; color:#aaa;">Checking status…</p>
-        <div id="tg-login-form" style="display:none; flex-direction:column; gap:0.6rem; max-width:420px;">
-          <div id="tg-step-phone">
-            <label class="form-label" for="tg-phone">Phone number (international)</label>
-            <input id="tg-phone" class="form-input" type="tel" placeholder="+6591234567" style="width:100%;">
-            <button id="tg-send-code" style="margin-top:0.5rem; background:#2b5797; color:white; padding:0.5rem 1rem; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">Send code</button>
-          </div>
-          <div id="tg-step-code" style="display:none;">
-            <label class="form-label" for="tg-code">Login code (from your Telegram app)</label>
-            <input id="tg-code" class="form-input" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="12345" style="width:100%;">
-            <button id="tg-submit-code" style="margin-top:0.5rem; background:#2b5797; color:white; padding:0.5rem 1rem; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">Confirm code</button>
-          </div>
-          <div id="tg-step-password" style="display:none;">
-            <label class="form-label" for="tg-password">Two-step verification password</label>
-            <input id="tg-password" class="form-input" type="password" autocomplete="current-password" style="width:100%;">
-            <button id="tg-submit-password" style="margin-top:0.5rem; background:#2b5797; color:white; padding:0.5rem 1rem; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">Confirm password</button>
-          </div>
-          <span id="tg-login-msg" style="font-size:0.85rem; color:#c88;"></span>
+    <nav id="tabs">
+      <span class="tab active" data-view="view-chat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        Chat
+      </span>
+      <span class="tab" data-view="view-settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        Settings
+      </span>
+      <span class="tab" data-view="view-logs">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        Logs
+      </span>
+      <span class="tab" data-view="view-simulator">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6"/><path d="M10 3v6l-5 8a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-8V3"/></svg>
+        Simulator
+      </span>
+      <span class="tab" data-view="view-obsidian">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        Obsidian
+      </span>
+    </nav>
+
+    <div class="hdr-right">
+      <button id="theme-toggle" class="btn-ghost" type="button" title="Toggle light / dark theme">
+        <svg id="theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+      </button>
+      <div id="export-wrap">
+        <button id="export-btn" type="button" title="Download this conversation">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Export</span>
+        </button>
+        <div id="export-menu" hidden>
+          <button type="button" data-fmt="md">Markdown (.md)</button>
+          <button type="button" data-fmt="json">JSON (.json)</button>
         </div>
-        <button id="tg-relogin" style="display:none; margin-top:0.5rem; background:#555; color:white; padding:0.4rem 0.9rem; border:none; border-radius:6px; cursor:pointer;">Log in as a different account</button>
-        <div style="margin-top:1rem;">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <label class="form-label">Discovered chats</label>
-            <button id="tg-refresh-chats" style="background:#333; color:#ccc; padding:0.3rem 0.7rem; border:1px solid #555; border-radius:6px; cursor:pointer; font-size:0.8rem;">Refresh</button>
+      </div>
+      <button id="new-chat" class="btn-primary" type="button" title="Start a fresh conversation (Ctrl/Cmd+K)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <span>New chat</span>
+        <span class="kbd">⌘K</span>
+      </button>
+    </div>
+  </header>
+
+  <div id="workspace">
+    <div id="sb-backdrop"></div>
+    <aside id="sidebar">
+      <div class="sb-search-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="sess-search" type="search" placeholder="Search chats..." autocomplete="off">
+      </div>
+      <div id="sess-list"></div>
+    </aside>
+
+    <div id="main">
+      <!-- ==================== CHAT VIEW ==================== -->
+      <div id="view-chat" class="view active">
+        <div id="log-scroller">
+          <div id="empty-state" class="visible">
+            <div class="empty-emblem">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            </div>
+            <h1 id="empty-title">Ask your vault anything</h1>
+            <p id="empty-sub">Search across your Obsidian notes, digests, emails, and chats with verified citations.</p>
+            <div class="starter-grid">
+              <div class="starter-card" data-prompt="Summarize my most important work updates and decisions from the past week.">
+                <div class="starter-title">Weekly work highlights</div>
+                <div class="starter-sub">Key decisions, progress, and recent digests</div>
+              </div>
+              <div class="starter-card" data-prompt="What open action items or pending follow-ups do I have across my recent notes?">
+                <div class="starter-title">Open action items</div>
+                <div class="starter-sub">Scan daily notes and recent filings</div>
+              </div>
+              <div class="starter-card" data-prompt="What were the most recent notes filed into my vault?">
+                <div class="starter-title">Latest vault filings</div>
+                <div class="starter-sub">Quick recap of what the pipeline added</div>
+              </div>
+              <div class="starter-card" data-prompt="Summarize any notable discussions from my recent personal emails and chats.">
+                <div class="starter-title">Recent email &amp; chat threads</div>
+                <div class="starter-sub">Highlights from personal mail, Telegram &amp; WhatsApp</div>
+              </div>
+            </div>
           </div>
-          <p class="form-comment">Copy exact titles into the Include/Exclude fields in the Telegram settings card.</p>
-          <div id="tg-chats" style="max-height:260px; overflow-y:auto; background:#1e1e1e; border:1px solid #333; border-radius:6px; padding:0.5rem; font-size:0.85rem;"></div>
+          <div id="log"></div>
+        </div>
+
+        <button id="scroll-down" type="button" title="Jump to newest">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
+        </button>
+
+        <div class="composer-wrap">
+          <form id="form">
+            <textarea id="input" rows="1" autocomplete="off"
+                      placeholder="Ask your vault anything...  (Enter to send, Shift+Enter for new line)"></textarea>
+            <div class="composer-bar">
+              <div class="composer-left">
+                <div class="effort-pill" title="How hard the model thinks before answering. More effort costs more tokens and takes longer.">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                  <select id="effort">
+                    <option value="default">Effort: default</option>
+                    <option value="off">Effort: off</option>
+                    <option value="minimal">Effort: minimal</option>
+                    <option value="low">Effort: low</option>
+                    <option value="medium">Effort: medium</option>
+                    <option value="high">Effort: high</option>
+                    <option value="max">Effort: max</option>
+                  </select>
+                </div>
+                <span id="ctx-badge"></span>
+              </div>
+              <button id="send" type="submit" title="Send message">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+              </button>
+            </div>
+          </form>
         </div>
       </div>
 
-      <!-- WhatsApp -->
-      <div class="settings-section">
-        <div class="settings-section-title">WhatsApp</div>
-        <p class="form-comment" style="margin-top:0;">Pair this pipeline as a WhatsApp linked device: open WhatsApp on your phone → Settings → Linked Devices → Link a Device, then scan the QR below. Keep your phone online during the first history sync. WhatsApp doesn't officially support third-party clients — see the README caveat.</p>
-        <p id="wa-status" style="font-size:0.9rem; color:#aaa;">Checking status…</p>
-        <div id="wa-qr-wrap" style="display:none;">
-          <img id="wa-qr" alt="WhatsApp QR code" style="width:260px; height:260px; background:#fff; padding:8px; border-radius:8px;">
-          <p class="form-comment">Scan this within ~20s; it refreshes automatically.</p>
-        </div>
-        <button id="wa-repair" style="display:none; margin-top:0.5rem; background:#8b2d2d; color:white; padding:0.4rem 0.9rem; border:none; border-radius:6px; cursor:pointer;">Re-pair (log out and show a new QR)</button>
-        <div style="margin-top:1rem;">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <label class="form-label">Discovered chats</label>
-            <button id="wa-refresh-chats" style="background:#333; color:#ccc; padding:0.3rem 0.7rem; border:1px solid #555; border-radius:6px; cursor:pointer; font-size:0.8rem;">Refresh</button>
+      <!-- ==================== SETTINGS VIEW ==================== -->
+      <div id="view-settings" class="view">
+        <div id="settings-sidebar">
+          <div class="settings-nav-title">Actions</div>
+          <div id="ingest-action" class="settings-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            <span>Run Email Ingestion</span>
           </div>
-          <p class="form-comment">Copy exact names into the Include/Exclude fields in the WhatsApp settings card.</p>
-          <div id="wa-chats" style="max-height:260px; overflow-y:auto; background:#1e1e1e; border:1px solid #333; border-radius:6px; padding:0.5rem; font-size:0.85rem;"></div>
+          <div id="connections-action" class="settings-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            <span>Connections</span>
+          </div>
+          <div class="settings-nav-title">Settings</div>
+          <div id="settings-all-item" class="settings-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/></svg>
+            <span>All Settings</span>
+          </div>
+          <div id="settings-cat-list" style="display:flex; flex-direction:column;"></div>
+          <div class="settings-nav-title">Review Proposals</div>
+          <div id="proposed-list" style="display:flex; flex-direction:column;"></div>
+          <div class="settings-nav-title">Advanced</div>
+          <div id="settings-list" style="display:flex; flex-direction:column;"></div>
+        </div>
+
+        <div id="settings-editor-container">
+          <textarea id="settings-textarea" spellcheck="false" style="display:none;"></textarea>
+          <div id="settings-form" style="display:none;"></div>
+
+          <!-- Run Ingestion Panel -->
+          <div id="ingest-panel" style="display:none;">
+            <div class="settings-section">
+              <div class="settings-section-title" id="ingest-title">Run Ingestion</div>
+              <div class="form-group">
+                <div class="form-header">
+                  <div class="form-info">
+                    <label class="form-label">Source</label>
+                    <div class="form-comment">Which channel to ingest right now, instead of waiting for the nightly cron run.</div>
+                  </div>
+                  <div class="seg-radio-group">
+                    <label class="seg-radio"><input type="radio" name="ingest-source" value="personal" checked> Personal Email</label>
+                    <label class="seg-radio"><input type="radio" name="ingest-source" value="digest"> Work Digest</label>
+                    <label class="seg-radio"><input type="radio" name="ingest-source" value="telegram"> Telegram</label>
+                    <label class="seg-radio"><input type="radio" name="ingest-source" value="whatsapp"> WhatsApp</label>
+                  </div>
+                </div>
+              </div>
+              <p class="form-comment" id="ingest-desc" style="margin:8px 0 6px;"></p>
+
+              <div id="ingest-opts-personal">
+                <div class="form-group">
+                  <div class="form-header">
+                    <div class="form-info">
+                      <label class="form-label" for="ingest-lookback">Lookback (days)</label>
+                      <div class="form-comment">Ingest mail from this many days ago until now. Leave empty to keep the current watermark (just "run tonight's job now"). Can't be combined with a date window.</div>
+                    </div>
+                    <input id="ingest-lookback" class="form-input" type="number" min="0" step="1" placeholder="e.g. 7" style="width:120px; min-width:120px;">
+                  </div>
+                </div>
+                <div class="form-group">
+                  <div class="form-header">
+                    <div class="form-info">
+                      <label class="form-label" for="ingest-start">Start date</label>
+                      <div class="form-comment">Only ingest mail received on/after this date (local time). Runs as a one-shot window: the nightly watermark is not used and not moved.</div>
+                    </div>
+                    <input id="ingest-start" class="form-input" type="date" style="width:160px;">
+                  </div>
+                </div>
+                <div class="form-group">
+                  <div class="form-header">
+                    <div class="form-info">
+                      <label class="form-label" for="ingest-end">End date</label>
+                      <div class="form-comment">Last day of the window, inclusive. Requires a start date; leave empty for "until now".</div>
+                    </div>
+                    <input id="ingest-end" class="form-input" type="date" style="width:160px;">
+                  </div>
+                </div>
+                <div class="form-group">
+                  <div class="form-header">
+                    <div class="form-info">
+                      <label class="form-label">Drain backlog</label>
+                      <div class="form-comment">Each pass handles up to 25 emails; repeat passes until nothing new remains (capped at 20 passes).</div>
+                    </div>
+                    <label class="switch"><input id="ingest-drain" type="checkbox" checked><span class="slider"></span></label>
+                  </div>
+                </div>
+              </div>
+
+              <div id="ingest-opts-digest" style="display:none;">
+                <div class="form-group">
+                  <div class="form-header">
+                    <div class="form-info">
+                      <label class="form-label" for="ingest-work-date">Work date (optional)</label>
+                      <div class="form-comment">Backfill a specific day: forces the filing date and the idempotency marker. Leave empty to let the agent infer the date from the digest. Note: only affects an in-flight batch — a digest already recorded in the ledger is not re-fetched.</div>
+                    </div>
+                    <input id="ingest-work-date" class="form-input" type="date" style="width:160px;">
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <div class="form-header">
+                  <div class="form-info">
+                    <label class="form-label">Dry run</label>
+                    <div class="form-comment" id="ingest-dry-comment">Propose only (staging/proposed.md), don't write to the vault.</div>
+                  </div>
+                  <label class="switch"><input id="ingest-dry-run" type="checkbox" checked><span class="slider"></span></label>
+                </div>
+              </div>
+
+              <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:14px;">
+                <button id="ingest-run" class="btn-primary" type="button">Start Ingestion</button>
+                <button id="ingest-stop" class="btn-danger" type="button" disabled>Stop</button>
+                <span id="ingest-status" class="form-comment" style="margin:0;"></span>
+              </div>
+
+              <details id="ledger-tool" style="margin-top:14px;">
+                <summary style="cursor:pointer; color:var(--accent-text); font-size:13px; font-weight:500;">Processed-IDs ledger — remove an entry to re-process it</summary>
+                <p class="form-comment" style="margin:6px 0 10px;">The ledger records every message already filed for the selected source; the fetcher skips anything listed here. Remove an entry and the next ingestion run picks that message up again. The pre-change ledger is kept as a .bak next to it.</p>
+                <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap;">
+                  <button id="ledger-load" class="btn-primary" type="button">Load last 100</button>
+                  <button id="ledger-remove" class="btn-danger" type="button" disabled>Remove selected</button>
+                  <span id="ledger-status" class="form-comment" style="margin:0;"></span>
+                </div>
+                <div id="ledger-list" class="term-box" style="display:none; max-height:260px; flex-direction:column; gap:3px; padding:8px;"></div>
+              </details>
+            </div>
+
+            <div class="settings-section" style="flex:1; display:flex; flex-direction:column; min-height:220px;">
+              <div class="settings-section-title" style="margin-bottom:10px;">Execution Log</div>
+              <div id="ingest-log" class="term-box" style="flex:1; min-height:180px;"></div>
+            </div>
+          </div>
+
+          <!-- Connections Panel -->
+          <div id="connections-panel" style="display:none; gap:16px;">
+            <div class="settings-section">
+              <div class="settings-section-title">Telegram</div>
+              <p class="form-comment" style="margin:0 0 10px;">Log in with your Telegram account so the nightly job can read your chats (read-only). You need an API ID and hash from <span style="color:var(--accent-text)">my.telegram.org</span> saved in the Telegram settings card first. Telegram will send a login code to your app.</p>
+              <p id="tg-status" style="font-size:13px; color:var(--text-secondary); margin:0 0 10px;">Checking status…</p>
+              <div id="tg-login-form" style="display:none; flex-direction:column; gap:10px; max-width:420px; margin-bottom:10px;">
+                <div id="tg-step-phone">
+                  <label class="form-label" for="tg-phone" style="margin-bottom:4px;">Phone number (international)</label>
+                  <input id="tg-phone" class="form-input" type="tel" placeholder="+6591234567" style="width:100%;">
+                  <button id="tg-send-code" class="btn-primary" type="button" style="margin-top:8px;">Send code</button>
+                </div>
+                <div id="tg-step-code" style="display:none;">
+                  <label class="form-label" for="tg-code" style="margin-bottom:4px;">Login code (from your Telegram app)</label>
+                  <input id="tg-code" class="form-input" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="12345" style="width:100%;">
+                  <button id="tg-submit-code" class="btn-primary" type="button" style="margin-top:8px;">Confirm code</button>
+                </div>
+                <div id="tg-step-password" style="display:none;">
+                  <label class="form-label" for="tg-password" style="margin-bottom:4px;">Two-step verification password</label>
+                  <input id="tg-password" class="form-input" type="password" autocomplete="current-password" style="width:100%;">
+                  <button id="tg-submit-password" class="btn-primary" type="button" style="margin-top:8px;">Confirm password</button>
+                </div>
+                <span id="tg-login-msg" style="font-size:12.5px; color:var(--danger);"></span>
+              </div>
+              <button id="tg-relogin" type="button" style="display:none; margin-bottom:10px;">Log in as a different account</button>
+              <div style="margin-top:10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                  <label class="form-label">Discovered chats</label>
+                  <button id="tg-refresh-chats" type="button" style="padding:4px 9px; font-size:12px;">Refresh</button>
+                </div>
+                <p class="form-comment" style="margin:0 0 8px;">Copy exact titles into the Include/Exclude fields in the Telegram settings card.</p>
+                <div id="tg-chats" class="chat-disc-box"></div>
+              </div>
+            </div>
+
+            <div class="settings-section">
+              <div class="settings-section-title">WhatsApp</div>
+              <p class="form-comment" style="margin:0 0 10px;">Pair this pipeline as a WhatsApp linked device: open WhatsApp on your phone → Settings → Linked Devices → Link a Device, then scan the QR below. Keep your phone online during the first history sync. WhatsApp doesn't officially support third-party clients — see the README caveat.</p>
+              <p id="wa-status" style="font-size:13px; color:var(--text-secondary); margin:0 0 10px;">Checking status…</p>
+              <div id="wa-qr-wrap" style="display:none; margin-bottom:12px;">
+                <img id="wa-qr" alt="WhatsApp QR code" style="width:240px; height:240px; background:#fff; padding:10px; border-radius:12px; border:1px solid var(--border-default);">
+                <p class="form-comment">Scan this within ~20s; it refreshes automatically.</p>
+              </div>
+              <button id="wa-repair" class="btn-danger" type="button" style="display:none; margin-bottom:10px;">Re-pair (log out and show a new QR)</button>
+              <div style="margin-top:10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                  <label class="form-label">Discovered chats</label>
+                  <button id="wa-refresh-chats" type="button" style="padding:4px 9px; font-size:12px;">Refresh</button>
+                </div>
+                <p class="form-comment" style="margin:0 0 8px;">Copy exact names into the Include/Exclude fields in the WhatsApp settings card.</p>
+                <div id="wa-chats" class="chat-disc-box"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="settings-save-row" style="display:none;">
+            <span id="settings-status"></span>
+            <button id="settings-save" class="btn-primary" type="button">Save Settings</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== LOGS VIEW ==================== -->
+      <div id="view-logs" class="view">
+        <div id="logs-sidebar">
+          <div class="settings-nav-title">Pipeline Logs</div>
+          <div id="logs-list" style="display:flex; flex-direction:column;"></div>
+        </div>
+        <div class="logs-main">
+          <div class="logs-toolbar">
+            <strong id="logs-current" style="font-family:var(--font-mono); font-size:13px;">Select a log file</strong>
+            <span id="logs-meta" style="color:var(--text-muted); font-size:12.5px;"></span>
+            <span style="flex:1;"></span>
+            <label style="font-size:12.5px; color:var(--text-secondary); display:flex; align-items:center; gap:6px;">Tail
+              <select id="logs-lines" class="form-select" style="min-width:86px; padding:4px 8px;">
+                <option>200</option><option selected>500</option><option>2000</option><option>5000</option>
+              </select>
+            </label>
+            <label style="font-size:12.5px; color:var(--text-secondary); display:flex; align-items:center; gap:5px; cursor:pointer;">
+              <input type="checkbox" id="logs-follow"> Auto-refresh
+            </label>
+            <button id="logs-refresh" type="button">Refresh</button>
+          </div>
+          <div id="logs-content" class="term-box" style="flex:1;"></div>
+        </div>
+      </div>
+
+      <!-- ==================== OBSIDIAN VIEW ==================== -->
+      <div id="view-obsidian" class="view">
+        <div id="obsidian-insecure-warning">
+          <div class="obs-card">
+            <div class="empty-emblem" style="margin:0 auto 16px;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </div>
+            <h2 style="margin:0 0 8px; font-size:18px;">Secure Connection Required</h2>
+            <p style="color:var(--text-secondary); font-size:13.5px; line-height:1.5; margin:0 0 18px;">
+              Modern browsers block KasmVNC from running in an insecure context. Because you are accessing this web app via HTTP, the Obsidian viewer cannot be embedded here.
+            </p>
+            <a id="obsidian-direct-link" href="#" target="_blank" class="btn btn-primary" style="text-decoration:none; padding:9px 18px;">Open Obsidian in New Tab (HTTPS)</a>
+            <p style="color:var(--text-muted); font-size:12px; margin:14px 0 0;">
+              Note: You will need to accept the self-signed security certificate warning in the new tab.
+            </p>
+          </div>
+        </div>
+        <iframe id="obsidian-iframe" style="width:100%; height:100%; border:none;"></iframe>
+      </div>
+
+      <!-- ==================== SIMULATOR VIEW ==================== -->
+      <div id="view-simulator" class="view">
+        <div id="sim-left">
+          <div>
+            <h2 style="margin:0 0 4px; font-size:18px;">Email Simulator</h2>
+            <p style="color:var(--text-secondary); font-size:13px; margin:0;">Paste a sample email to run a safe dry-run through the LLM filing pipeline. Your live vault is never modified.</p>
+          </div>
+          <div>
+            <label class="form-label" for="sim-type" style="margin-bottom:5px;">Import Type</label>
+            <select id="sim-type" class="form-select" style="max-width:300px; width:100%;">
+              <option value="personal">Personal Email (Triage)</option>
+              <option value="digest">Work (Copilot Digest)</option>
+            </select>
+          </div>
+          <div style="flex:1; display:flex; flex-direction:column;">
+            <label class="form-label" for="sim-input" style="margin-bottom:5px;">Email Content (Markdown or Text)</label>
+            <textarea id="sim-input" class="form-input" style="flex:1; resize:none; font-family:var(--font-mono); white-space:pre; min-height:220px;" placeholder="Paste raw email content here..."></textarea>
+          </div>
+          <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <button id="sim-run" class="btn-primary" type="button">Run Simulation</button>
+            <button id="sim-cancel" class="btn-danger" type="button" style="display:none;">Cancel</button>
+            <span id="sim-status" style="color:var(--text-muted); font-size:12.5px;"></span>
+          </div>
+        </div>
+        <div id="sim-right">
+          <div style="font-weight:600; font-size:14px;">Proposed Output</div>
+          <div id="sim-output-proposed" class="md settings-section" style="margin:0; flex:1; min-height:180px; overflow-y:auto; font-size:13.5px;"></div>
+          <div style="font-weight:600; font-size:13.5px; color:var(--text-secondary);">Execution Logs</div>
+          <div id="sim-output-logs" class="term-box" style="min-height:160px; max-height:260px;"></div>
         </div>
       </div>
     </div>
-    <div id="settings-save-row" style="margin-top: 1rem; display: flex; justify-content: flex-end; gap: 1rem; align-items: center;">
-      <span id="settings-status" style="font-size: 0.9rem; color: #aaa;"></span>
-      <button id="settings-save" style="background: #2b5797; color: white;">Save</button>
-    </div>
   </div>
 </div>
-<div id="view-logs" class="view" style="display:none;">
-  <div id="logs-sidebar">
-    <div style="padding: 0.75rem 1rem 0.4rem; font-size: 0.78rem; font-weight: 600; color: #888; text-transform: uppercase;">Pipeline Logs</div>
-    <div id="logs-list" style="display: flex; flex-direction: column;"></div>
-  </div>
-  <div style="flex:1; display:flex; flex-direction:column; padding: 1rem; min-height:0;">
-    <div style="display:flex; gap:1rem; align-items:center; margin-bottom:0.75rem; flex-wrap:wrap;">
-      <strong id="logs-current" style="font-family:monospace; font-size:0.9rem;">Select a log file</strong>
-      <span id="logs-meta" style="color:#888; font-size:0.85rem;"></span>
-      <span style="flex:1;"></span>
-      <label style="font-size:0.85rem; color:#888;">Tail
-        <select id="logs-lines" style="margin-left:0.3rem;">
-          <option>200</option><option selected>500</option><option>2000</option><option>5000</option>
-        </select> lines
-      </label>
-      <label style="font-size:0.85rem; color:#888; display:flex; align-items:center; gap:0.35rem; cursor:pointer;">
-        <input type="checkbox" id="logs-follow"> Auto-refresh
-      </label>
-      <button id="logs-refresh" type="button">Refresh</button>
-    </div>
-    <div id="logs-content" style="flex:1; background:#000; padding:1rem; border-radius:8px; border:1px solid #333; color:#bbb; white-space:pre-wrap; font-family:monospace; font-size:0.8rem; overflow-y:auto;"></div>
-  </div>
-</div>
-<div id="view-obsidian" class="view" style="display:none; flex:1; min-height:0; position: relative;">
-  <div id="obsidian-insecure-warning" style="display:none; flex-direction:column; align-items:center; justify-content:center; height:100%; text-align:center; padding: 2rem; background: #1e1e1e;">
-    <div style="font-size: 3rem; margin-bottom: 1rem;">🔒</div>
-    <h2 style="margin: 0 0 1rem 0;">Secure Connection Required</h2>
-    <p style="max-width: 500px; color: #bbb; line-height: 1.5; margin-bottom: 1.5rem;">
-      Modern browsers block KasmVNC from running in an insecure context. Because you are accessing this web app via HTTP, the Obsidian viewer cannot be embedded here.
-    </p>
-    <div style="display: flex; gap: 1rem;">
-      <a id="obsidian-direct-link" href="#" target="_blank" style="padding: 0.6rem 1.2rem; background: #2b5797; color: white; text-decoration: none; border-radius: 8px; font-weight: 500;">Open Obsidian in New Tab (HTTPS)</a>
-    </div>
-    <p style="max-width: 500px; color: #888; font-size: 0.85rem; margin-top: 1rem;">
-      Note: You will need to accept the self-signed security certificate warning in the new tab.
-    </p>
-  </div>
-  <iframe id="obsidian-iframe" style="width:100%; height:100%; border:none;"></iframe>
-</div>
-<div id="view-simulator" class="view" style="display:none;">
-  <div id="sim-left">
-    <h2 style="margin-top: 0;">Email Simulator</h2>
-    <p style="color: #bbb; font-size: 0.9rem; margin-bottom: 1.5rem;">Paste a sample email here to run a dry-run through the LLM pipeline. This does not write to your live vault.</p>
-    
-    <div class="form-group">
-      <label class="form-label" style="margin-bottom: 0.5rem; display: block;">Import Type</label>
-      <select id="sim-type" class="form-select" style="max-width: 300px;">
-        <option value="personal">Personal Email (Triage)</option>
-        <option value="digest">Work (Copilot Digest)</option>
-      </select>
-    </div>
-    
-    <div class="form-group" style="flex: 1; display: flex; flex-direction: column; margin-top: 1rem;">
-      <label class="form-label" style="margin-bottom: 0.5rem; display: block;">Email Content (Markdown or Text)</label>
-      <textarea id="sim-input" class="form-input" style="flex: 1; resize: none; font-family: monospace; white-space: pre;" placeholder="Paste raw email content here..."></textarea>
-    </div>
-    
-    <div style="margin-top: 1rem; display: flex; gap: 1rem; align-items: center;">
-      <button id="sim-run" style="background: #2b5797; color: white; padding: 0.6rem 1.2rem; border-radius: 6px; border: none; font-weight: bold; cursor: pointer;">Run Simulation</button>
-      <button id="sim-cancel" style="background: #a94442; color: white; padding: 0.6rem 1.2rem; border-radius: 6px; border: none; font-weight: bold; cursor: pointer; display: none;">Cancel</button>
-      <span id="sim-status" style="color: #888; font-size: 0.9rem;"></span>
-    </div>
-  </div>
-  <div id="sim-right">
-    <h3 style="margin-top: 0; color: #fff;">Proposed Output</h3>
-    <div id="sim-output-proposed" class="msg-content" style="background: #222; padding: 1rem; border-radius: 8px; border: 1px solid #333; min-height: 200px; color: #eee; white-space: pre-wrap; font-family: monospace; font-size: 0.85rem; overflow-y: auto;"></div>
-    
-    <h3 style="margin-top: 1.5rem; color: #fff;">Execution Logs</h3>
-    <div id="sim-output-logs" style="background: #000; padding: 1rem; border-radius: 8px; border: 1px solid #333; min-height: 200px; color: #bbb; white-space: pre-wrap; font-family: monospace; font-size: 0.8rem; overflow-y: auto;"></div>
-  </div>
-</div>
-</div>
-</div>
+
 <script>
 // __MD_ENGINE_START__
 // Dependency-free markdown renderer + lightweight syntax highlighter.
@@ -685,13 +1253,13 @@ function escapeHtml(s) {
 }
 
 const HL_RE = new RegExp(
-  "(\\/\\*[\\s\\S]*?\\*\\/|\\/\\/[^\\n]*|#[^\\n]*)" +                       // comments
-  "|(\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|`(?:[^`\\\\]|\\\\.)*`)" + // strings
+  "(\\/\\*[\\s\\S]*?\\*\\/|\\/\\/[^\\n]*|#[^\\n]*)" +
+  "|(\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|`(?:[^`\\\\]|\\\\.)*`)" +
   "|\\b(def|return|if|elif|else|for|while|class|import|from|const|let|var|function|" +
   "async|await|try|except|catch|finally|with|in|not|and|or|None|True|False|null|" +
   "true|false|new|this|self|lambda|pass|raise|yield|switch|case|break|continue|" +
-  "type|interface|public|private|static|void|print)\\b" +                   // keywords
-  "|\\b(\\d+(?:\\.\\d+)?)\\b", "g");                                        // numbers
+  "type|interface|public|private|static|void|print)\\b" +
+  "|\\b(\\d+(?:\\.\\d+)?)\\b", "g");
 
 function highlight(code) {
   let out = "", last = 0, m;
@@ -706,8 +1274,6 @@ function highlight(code) {
 }
 
 function inline(s) {
-  // s is already HTML-escaped. Order matters: code spans first (protect their
-  // contents), then links, bold, italic.
   const codes = [];
   s = s.replace(/`([^`]+)`/g, (m, c) => {
     codes.push("<code>" + c + "</code>");
@@ -741,7 +1307,7 @@ function renderMarkdown(src) {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
 
-    if (/^\x00\d+\x00\s*$/.test(line)) {         // standalone fenced code block
+    if (/^\x00\d+\x00\s*$/.test(line)) {
       flushPara();
       out.push(line.trim());
       continue;
@@ -753,7 +1319,7 @@ function renderMarkdown(src) {
 
     if (/^(-{3,}|\*{3,})\s*$/.test(line)) { flushPara(); out.push("<hr>"); continue; }
 
-    if (/^&gt;\s?/.test(line)) {                  // blockquote (already escaped)
+    if (/^&gt;\s?/.test(line)) {
       flushPara();
       const quote = [];
       while (i < lines.length && /^&gt;\s?/.test(lines[i])) {
@@ -765,7 +1331,7 @@ function renderMarkdown(src) {
       continue;
     }
 
-    if (/^[-*]\s+/.test(line) || /^\d+\.\s+/.test(line)) {   // lists
+    if (/^[-*]\s+/.test(line) || /^\d+\.\s+/.test(line)) {
       flushPara();
       const ordered = /^\d+\.\s+/.test(line);
       const items = [];
@@ -781,7 +1347,7 @@ function renderMarkdown(src) {
     }
 
     if (/^\|.*\|\s*$/.test(line) && i + 1 < lines.length &&
-        /^\|[\s:|-]+\|\s*$/.test(lines[i + 1])) {            // tables
+        /^\|[\s:|-]+\|\s*$/.test(lines[i + 1])) {
       flushPara();
       const cells = l => l.replace(/^\||\|\s*$/g, "").split("|").map(c => inline(c.trim()));
       const head = cells(line);
@@ -806,24 +1372,59 @@ function renderMarkdown(src) {
     const b = blocks[+i];
     const ci = CODE_STORE.length;
     CODE_STORE.push(b.code);
-    return '<div class="codewrap">' +
-           (b.lang ? '<span class="code-lang">' + escapeHtml(b.lang) + "</span>" : "") +
+    return '<div class="codewrap"><div class="code-bar">' +
+           '<span class="code-lang">' + escapeHtml(b.lang || "code") + '</span>' +
            '<button type="button" class="code-copy" data-ci="' + ci + '">Copy</button>' +
-           "<pre><code>" + highlight(b.code) + "</code></pre></div>";
+           '</div><pre><code>' + highlight(b.code) + '</code></pre></div>';
   });
 }
 // __MD_ENGINE_END__
 
+// --- SVG Icon Snippets ---
+const ICONS = {
+  sparkle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+  note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
+  copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+  regen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>',
+  up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>',
+  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"/></svg>',
+  arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/></svg>',
+  edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>',
+  send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>',
+  stop: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+  sun: '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>',
+  moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+};
+
+// --- Theme Toggle ---
+function syncThemeIcon() {
+  const isLight = document.documentElement.dataset.theme === "light";
+  document.getElementById("theme-icon").innerHTML = isLight ? ICONS.moon : ICONS.sun;
+  const m = document.getElementById("theme-color-meta");
+  if (m) m.content = isLight ? "#f7f8fb" : "#0d0f14";
+}
+syncThemeIcon();
+document.getElementById("theme-toggle").addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+  document.documentElement.dataset.theme = next;
+  localStorage.setItem("vault_qa_theme", next);
+  syncThemeIcon();
+});
+
 let sessionId = localStorage.getItem("vault_qa_session_id") || null;
 let vaultName = "vault";
 let metaNotes = null;
-let lastPayload = null;          // last /api/chat body, for Retry
-let busy = false;                // request in flight (Send is morphed into Stop)
-let stopping = false;            // stop already requested for the in-flight run
-const MSG_STORE = [];            // raw markdown per assistant message, for copy-all
-const CITE_STORE = [];           // citations array per assistant message, for the cite panel
+let lastPayload = null;
+let busy = false;
+let stopping = false;
+const MSG_STORE = [];
+const CITE_STORE = [];
 
+const scroller = document.getElementById("log-scroller");
 const log = document.getElementById("log");
+const emptyState = document.getElementById("empty-state");
 const form = document.getElementById("form");
 const input = document.getElementById("input");
 const sendBtn = document.getElementById("send");
@@ -831,46 +1432,63 @@ const effortSel = document.getElementById("effort");
 const ctxBadge = document.getElementById("ctx-badge");
 const scrollBtn = document.getElementById("scroll-down");
 const sidebar = document.getElementById("sidebar");
+const sbBackdrop = document.getElementById("sb-backdrop");
 const sessList = document.getElementById("sess-list");
+const vaultPill = document.getElementById("vault-pill");
+
+function syncEmptyState() {
+  emptyState.classList.toggle("visible", log.children.length === 0);
+}
 
 function updateBadge(notes, chunks) {
   if (notes == null) { ctxBadge.textContent = ""; return; }
   ctxBadge.textContent = chunks != null
-    ? `Grounded on ${notes} vault notes (${chunks} indexed chunks)`
-    : `Grounded on ${notes} vault notes`;
+    ? `Grounded on ${notes.toLocaleString()} notes (${chunks.toLocaleString()} chunks)`
+    : `Grounded on ${notes.toLocaleString()} notes`;
 }
 
 fetch("/api/meta").then(r => r.json()).then(d => {
   vaultName = d.vault_name || vaultName;
-  document.getElementById("title").textContent = `Chat with "${vaultName}"`;
-  if (typeof d.notes === "number") { metaNotes = d.notes; updateBadge(metaNotes, null); }
+  document.getElementById("empty-title").textContent = `Ask ${vaultName} anything`;
+  if (typeof d.notes === "number") {
+    metaNotes = d.notes;
+    updateBadge(metaNotes, null);
+    vaultPill.innerHTML = '<span class="vault-dot"></span>' + escapeHtml(vaultName) + ' · ' + metaNotes.toLocaleString() + ' notes';
+  } else {
+    vaultPill.innerHTML = '<span class="vault-dot"></span>' + escapeHtml(vaultName);
+  }
 }).catch(() => {});
+
+// Starter cards click -> immediately ask
+document.querySelectorAll(".starter-card").forEach(card => {
+  card.addEventListener("click", () => {
+    if (busy) return;
+    const prompt = card.dataset.prompt;
+    if (!prompt) return;
+    addMsg(prompt, "user");
+    ask({ message: prompt });
+  });
+});
 
 // --- sticky scroll / jump-to-newest anchor ---
 let stickToBottom = true;
-log.addEventListener("scroll", () => {
-  stickToBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
-  scrollBtn.style.display = stickToBottom ? "none" : "block";
+scroller.addEventListener("scroll", () => {
+  stickToBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 60;
+  scrollBtn.style.display = stickToBottom ? "none" : "flex";
 });
 scrollBtn.addEventListener("click", () => {
-  log.scrollTop = log.scrollHeight;
+  scroller.scrollTop = scroller.scrollHeight;
 });
 function maybeScroll() {
-  if (stickToBottom) log.scrollTop = log.scrollHeight;
+  if (stickToBottom) scroller.scrollTop = scroller.scrollHeight;
 }
 
 // --- session switching & view persistence ---
-// Switching sessions keeps each chat's rendered DOM, scroll position, draft
-// text, and pending-retry payload in VIEW_CACHE, so flipping back is instant
-// and lossless. CODE_STORE/MSG_STORE/CITE_STORE are global and append-only on
-// purpose: cached views hold data-ci/data-mi/data-cs indexes into them, so
-// they must never be truncated while the page lives. A session missing from the cache (page
-// reload) is re-hydrated from GET /api/sessions/<id>.
 const VIEW_CACHE = new Map();
 const sessKey = () => sessionId || "__new__";
 
 function saveView() {
-  const v = { frag: document.createDocumentFragment(), scrollTop: log.scrollTop,
+  const v = { frag: document.createDocumentFragment(), scrollTop: scroller.scrollTop,
               draft: input.value, badge: ctxBadge.textContent, lastPayload };
   while (log.firstChild) v.frag.appendChild(log.firstChild);
   VIEW_CACHE.set(sessKey(), v);
@@ -881,6 +1499,7 @@ function resetView() {
   input.value = "";
   autosize();
   lastPayload = null;
+  syncEmptyState();
 }
 
 function renderTranscript(entries) {
@@ -888,6 +1507,7 @@ function renderTranscript(entries) {
     if (e.type === "user") addMsg(e.text, "user");
     else if (e.type === "answer") addAnswer(e);
   }
+  syncEmptyState();
 }
 
 async function switchSession(id) {
@@ -898,28 +1518,28 @@ async function switchSession(id) {
   markActive();
   const v = VIEW_CACHE.get(id);
   if (v) {
-    VIEW_CACHE.delete(id);           // frag is consumed; re-saved on next switch
+    VIEW_CACHE.delete(id);
     resetView();
     log.appendChild(v.frag);
     input.value = v.draft;
     autosize();
     ctxBadge.textContent = v.badge;
     lastPayload = v.lastPayload;
-    log.scrollTop = v.scrollTop;
+    syncEmptyState();
+    scroller.scrollTop = v.scrollTop;
   } else {
     resetView();
     try {
       const resp = await fetch("/api/sessions/" + encodeURIComponent(id));
       if (!resp.ok) throw new Error("gone");
       const d = await resp.json();
-      // Per-session counts only exist while the session is live server-side;
-      // stored-but-idle sessions fall back to the vault-wide note count.
       updateBadge(d.notes != null ? d.notes : metaNotes, d.chunks != null ? d.chunks : null);
       renderTranscript(d.transcript);
-      log.scrollTop = log.scrollHeight;
+      scroller.scrollTop = scroller.scrollHeight;
+      if (d.in_flight) {
+        attachToLiveSession(id);
+      }
     } catch (e) {
-      // Session no longer exists server-side (restart/eviction): fall back to
-      // a fresh chat rather than showing a dead transcript.
       newChat();
       refreshSidebar();
       return;
@@ -935,7 +1555,6 @@ function markActive() {
   }
 }
 
-// "Today / Yesterday / ..." section header for a last_used unix timestamp.
 function bucketOf(ts) {
   const now = new Date();
   const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
@@ -957,7 +1576,7 @@ async function refreshSidebar() {
     const url = "/api/sessions" + (q ? "?q=" + encodeURIComponent(q) : "");
     sessions = (await (await fetch(url)).json()).sessions || [];
   } catch (e) { return; }
-  if (q !== searchQuery) return;   // a newer search superseded this response
+  if (q !== searchQuery) return;
   sessList.innerHTML = "";
   if (!sessions.length) {
     const empty = document.createElement("div");
@@ -968,8 +1587,6 @@ async function refreshSidebar() {
   }
   let bucket = null;
   for (const s of sessions) {
-    // While searching, results come as one flat list; otherwise the server's
-    // pinned-first/recency order maps cleanly onto Pinned + time buckets.
     const label = q ? "Results" : (s.pinned ? "Pinned" : bucketOf(s.last_used));
     if (label !== bucket) {
       bucket = label;
@@ -981,11 +1598,11 @@ async function refreshSidebar() {
     const item = document.createElement("div");
     item.className = "sess";
     item.dataset.id = s.id;
-    if (s.pinned) item.dataset.pinned = "1";
     if (s.pinned) {
+      item.dataset.pinned = "1";
       const mark = document.createElement("span");
       mark.className = "pin-mark";
-      mark.textContent = "\u{1f4cc}";
+      mark.innerHTML = ICONS.pin;
       item.appendChild(mark);
     }
     const title = document.createElement("span");
@@ -996,14 +1613,13 @@ async function refreshSidebar() {
     act.className = "sess-act";
     const pin = document.createElement("button");
     pin.type = "button"; pin.className = "sess-pin";
-    pin.title = s.pinned ? "Unpin" : "Pin";
-    pin.textContent = "\u{1f4cc}";
+    pin.title = s.pinned ? "Unpin" : "Pin"; pin.innerHTML = ICONS.pin;
     const ren = document.createElement("button");
     ren.type = "button"; ren.className = "sess-rename";
-    ren.title = "Rename"; ren.textContent = "✎";
+    ren.title = "Rename"; ren.innerHTML = ICONS.edit;
     const del = document.createElement("button");
     del.type = "button"; del.className = "sess-del";
-    del.title = "Delete"; del.textContent = "\u{1f5d1}";
+    del.title = "Delete"; del.innerHTML = ICONS.trash;
     act.append(pin, ren, del);
     item.append(title, act);
     sessList.appendChild(item);
@@ -1087,7 +1703,14 @@ async function deleteSession(id) {
   refreshSidebar();
 }
 
-const MOBILE = window.matchMedia("(max-width: 700px)");
+const MOBILE = window.matchMedia("(max-width: 720px)");
+function syncBackdrop() {
+  sbBackdrop.classList.toggle("show", MOBILE.matches && !sidebar.classList.contains("collapsed"));
+}
+sbBackdrop.addEventListener("click", () => {
+  sidebar.classList.add("collapsed");
+  syncBackdrop();
+});
 
 sessList.addEventListener("click", (e) => {
   const item = e.target.closest(".sess");
@@ -1097,15 +1720,20 @@ sessList.addEventListener("click", (e) => {
   if (e.target.closest(".sess-del")) { deleteSession(item.dataset.id); return; }
   if (e.target.closest(".sess-edit")) return;
   switchSession(item.dataset.id);
-  if (MOBILE.matches) sidebar.classList.add("collapsed");
+  if (MOBILE.matches) { sidebar.classList.add("collapsed"); syncBackdrop(); }
 });
 
 document.getElementById("sb-toggle").addEventListener("click", () => {
   sidebar.classList.toggle("collapsed");
-  localStorage.setItem("vault_qa_sidebar",
-                       sidebar.classList.contains("collapsed") ? "0" : "1");
+  localStorage.setItem("vault_qa_sidebar", sidebar.classList.contains("collapsed") ? "0" : "1");
+  syncBackdrop();
 });
 if (localStorage.getItem("vault_qa_sidebar") === "0" || MOBILE.matches) sidebar.classList.add("collapsed");
+syncBackdrop();
+MOBILE.addEventListener("change", (e) => {
+  if (e.matches) sidebar.classList.add("collapsed");
+  syncBackdrop();
+});
 
 // --- new chat (button + Ctrl/Cmd+K) ---
 function newChat() {
@@ -1132,7 +1760,7 @@ function copyText(t) {
   if (navigator.clipboard && window.isSecureContext) {
     return navigator.clipboard.writeText(t).then(() => true, () => fallbackCopy(t));
   }
-  return Promise.resolve(fallbackCopy(t));   // plain-HTTP LAN: clipboard API unavailable
+  return Promise.resolve(fallbackCopy(t));
 }
 function fallbackCopy(t) {
   const ta = document.createElement("textarea");
@@ -1150,7 +1778,7 @@ log.addEventListener("click", (e) => {
   const codeBtn = e.target.closest(".code-copy");
   if (codeBtn) {
     copyText(CODE_STORE[+codeBtn.dataset.ci] || "").then(ok => {
-      codeBtn.textContent = ok ? "Copied" : "Failed";
+      codeBtn.textContent = ok ? "Copied ✓" : "Failed";
       setTimeout(() => { codeBtn.textContent = "Copy"; }, 1500);
     });
     return;
@@ -1158,19 +1786,19 @@ log.addEventListener("click", (e) => {
   const msgBtn = e.target.closest(".msg-copy");
   if (msgBtn) {
     copyText(MSG_STORE[+msgBtn.dataset.mi] || "").then(ok => {
-      msgBtn.textContent = ok ? "Copied" : "Failed";
-      setTimeout(() => { msgBtn.textContent = "Copy"; }, 1500);
+      const label = msgBtn.querySelector("span");
+      if (label) {
+        label.textContent = ok ? "Copied" : "Failed";
+        setTimeout(() => { label.textContent = "Copy"; }, 1500);
+      }
     });
     return;
   }
   const cite = e.target.closest("sup.cite");
-  if (cite) {
-    toggleCitePanel(cite);
-    return;
-  }
+  if (cite) { toggleCitePanel(cite); return; }
   const fuChip = e.target.closest(".fu-chip");
   if (fuChip && !busy) {
-    const question = fuChip.textContent;
+    const question = fuChip.dataset.q || fuChip.textContent.trim();
     fuChip.closest(".followups").remove();
     addMsg(question, "user");
     ask({ message: question });
@@ -1191,8 +1819,6 @@ log.addEventListener("click", (e) => {
   const fbBtn = e.target.closest(".fb-btn");
   if (fbBtn && sessionId) {
     const msg = fbBtn.closest(".msg.assistant");
-    // The Nth assistant bubble in the log is the Nth answer in the transcript
-    // (regenerate replaces the last one in both places).
     const idx = [...log.querySelectorAll(".msg.assistant")].indexOf(msg);
     const rating = fbBtn.classList.contains("on") ? null : fbBtn.dataset.rating;
     for (const b of msg.querySelectorAll(".fb-btn")) {
@@ -1209,9 +1835,7 @@ log.addEventListener("click", (e) => {
 // --- chat export (Markdown / JSON) ---
 const exportBtn = document.getElementById("export-btn");
 const exportMenu = document.getElementById("export-menu");
-exportBtn.addEventListener("click", () => {
-  exportMenu.hidden = !exportMenu.hidden;
-});
+exportBtn.addEventListener("click", () => { exportMenu.hidden = !exportMenu.hidden; });
 document.addEventListener("click", (e) => {
   if (!e.target.closest("#export-wrap")) exportMenu.hidden = true;
 });
@@ -1270,7 +1894,7 @@ exportMenu.addEventListener("click", async (e) => {
 
 function autosize() {
   input.style.height = "auto";
-  input.style.height = Math.min(input.scrollHeight, 200) + "px";
+  input.style.height = Math.min(input.scrollHeight, 180) + "px";
 }
 input.addEventListener("input", autosize);
 input.addEventListener("keydown", (e) => {
@@ -1285,6 +1909,7 @@ function addMsg(text, cls) {
   div.className = "msg " + cls;
   div.textContent = text;
   log.appendChild(div);
+  syncEmptyState();
   maybeScroll();
   return div;
 }
@@ -1301,19 +1926,35 @@ function addError(text) {
   return div;
 }
 
-function addProgress(text) {
+function formatProgress(evt) {
+  if (!evt || !evt.tool) return "Thinking…";
+  const args = evt.args || {};
+  const q = args.query || args.pattern || args.path || Object.values(args).join(" ");
+  if (evt.tool === "search_relevant") return q ? `Searching vault for “${q}”…` : "Searching vault…";
+  if (evt.tool === "grep_search") return q ? `Scanning notes for “${q}”…` : "Scanning notes…";
+  if (evt.tool === "glob_search") return q ? `Finding files matching “${q}”…` : "Finding files…";
+  if (evt.tool === "read_file") {
+    const name = String(q || "").split("/").pop();
+    return name ? `Reading ${name}…` : "Reading note…";
+  }
+  return `${evt.tool}: ${q}`.trim();
+}
+
+function addProgress(text, isReconnecting = false) {
   const div = document.createElement("div");
-  div.className = "progress";
-  div.textContent = text;
+  div.className = "progress" + (isReconnecting ? " reconnecting" : "");
+  const dot = document.createElement("span");
+  dot.className = "pulse-dot";
+  const span = document.createElement("span");
+  span.textContent = text;
+  div.append(dot, span);
   log.appendChild(div);
+  syncEmptyState();
   maybeScroll();
   return div;
 }
 
 function markCitations(root, cites) {
-  // Turn [n] tokens (1 <= n <= count) in the rendered answer into clickable
-  // citation markers. DOM post-pass so the string-based markdown engine stays
-  // untouched; PRE/CODE subtrees are skipped so code samples keep literal [n].
   const count = cites.length;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode: (n) => n.parentElement.closest("pre, code")
@@ -1330,7 +1971,7 @@ function markCitations(root, cites) {
     let last = 0, m;
     while ((m = re.exec(t.nodeValue))) {
       const num = +m[1];
-      if (num < 1 || num > count) continue;   // not a citation: leave as text
+      if (num < 1 || num > count) continue;
       frag.appendChild(document.createTextNode(t.nodeValue.slice(last, m.index)));
       const sup = document.createElement("sup");
       const c = cites[num - 1];
@@ -1340,7 +1981,7 @@ function markCitations(root, cites) {
       sup.title = unverified
         ? "Citation — this exact text couldn't be located in the note"
         : "Show citation";
-      sup.textContent = "[" + num + "]" + (unverified ? "⚠" : "");
+      sup.textContent = num + (unverified ? "!" : "");
       frag.appendChild(sup);
       last = m.index + m[0].length;
     }
@@ -1352,18 +1993,21 @@ function markCitations(root, cites) {
 
 function toggleCitePanel(marker) {
   const msg = marker.closest(".msg.assistant");
+  const body = msg.querySelector(".ai-body");
   const cites = CITE_STORE[+msg.dataset.cs] || [];
   const c = cites[+marker.dataset.n - 1];
   if (!c) return;
-  const existing = msg.querySelector(".cite-panel");
+  const existing = body.querySelector(".cite-panel");
   if (existing) {
     const same = existing.dataset.n === marker.dataset.n;
     existing.remove();
-    if (same) return;                          // second click on same marker: close
+    if (same) return;
   }
   const panel = document.createElement("div");
   panel.className = "cite-panel";
   panel.dataset.n = marker.dataset.n;
+  const head = document.createElement("div");
+  head.className = "cite-head";
   const title = document.createElement("div");
   title.className = "cite-title";
   const a = document.createElement("a");
@@ -1372,7 +2016,11 @@ function toggleCitePanel(marker) {
   a.textContent = `[${marker.dataset.n}] ` + (notePath.split("/").pop() || "note");
   a.title = c.path || "";
   title.appendChild(a);
-  panel.appendChild(title);
+  const badge = document.createElement("span");
+  badge.className = "cite-pill " + (c.verified === false ? "warn" : "ok");
+  badge.textContent = c.verified === false ? "Approximate" : "✓ Verified in note";
+  head.append(title, badge);
+  panel.appendChild(head);
   if (c.snippet) {
     const snip = document.createElement("div");
     snip.className = "cite-snip";
@@ -1382,40 +2030,39 @@ function toggleCitePanel(marker) {
   if (c.verified === false) {
     const warn = document.createElement("div");
     warn.className = "cite-warn";
-    warn.textContent = "⚠ This exact text couldn't be located in the note — the citation may be paraphrased or approximate.";
+    warn.textContent = "This exact text couldn't be located in the note — the citation may be paraphrased or approximate.";
     panel.appendChild(warn);
   }
-  // Right below the answer text, above the sources/meta/feedback footer rows.
-  msg.insertBefore(panel, msg.querySelector(".sources, .msg-meta, .fb-row"));
+  body.insertBefore(panel, body.querySelector(".sources, .msg-footer"));
 }
 
 function addAnswer(payload) {
   // Only the newest answer offers Regenerate and follow-up chips.
-  const prevRegen = log.querySelector(".regen-row");
-  if (prevRegen) prevRegen.remove();
-  const prevFu = log.querySelector(".followups");
-  if (prevFu) prevFu.remove();
+  log.querySelectorAll(".regen-btn").forEach(el => el.remove());
+  log.querySelectorAll(".followups").forEach(el => el.remove());
 
   const div = document.createElement("div");
-  div.className = "msg assistant md";
-  div.innerHTML = renderMarkdown(payload.answer ||
+  div.className = "msg assistant";
+
+  const avatar = document.createElement("div");
+  avatar.className = "ai-avatar";
+  avatar.innerHTML = ICONS.sparkle;
+
+  const body = document.createElement("div");
+  body.className = "ai-body";
+
+  const mdDiv = document.createElement("div");
+  mdDiv.className = "md";
+  mdDiv.innerHTML = renderMarkdown(payload.answer ||
     (payload.stopped ? "*Stopped before an answer was produced.*" : ""));
 
   const citations = payload.citations || [];
   if (citations.length) {
     div.dataset.cs = CITE_STORE.length;
     CITE_STORE.push(citations);
-    markCitations(div, citations);
+    markCitations(mdDiv, citations);
   }
-
-  const mi = MSG_STORE.length;
-  MSG_STORE.push(payload.answer || "");
-  const copyBtn = document.createElement("button");
-  copyBtn.type = "button";
-  copyBtn.className = "msg-copy";
-  copyBtn.dataset.mi = mi;
-  copyBtn.textContent = "Copy";
-  div.appendChild(copyBtn);
+  body.appendChild(mdDiv);
 
   const sources = payload.sources || [];
   if (sources.length) {
@@ -1426,47 +2073,61 @@ function addAnswer(payload) {
       a.className = "source-chip";
       const notePath = s.replace(/\.md$/, "");
       a.href = `obsidian://open?vault=${encodeURIComponent(vaultName)}&file=${encodeURIComponent(notePath)}`;
-      a.textContent = notePath.split("/").pop();
+      a.innerHTML = ICONS.note + "<span>" + escapeHtml(notePath.split("/").pop()) + "</span>";
       a.title = s;
       row.appendChild(a);
     }
-    div.appendChild(row);
+    body.appendChild(row);
   }
 
-  const metaBits = [];
-  if (payload.usage && (payload.usage.input_tokens || payload.usage.output_tokens)) {
-    const u = payload.usage;
-    // Cached input is roughly 50x cheaper than uncached, and reasoning tokens bill
-    // as output - so these two numbers are what actually explain a turn's cost.
-    let bit = `↑${u.input_tokens || 0}`;
-    if (u.cached_tokens) {
-      bit += ` (${Math.round(100 * u.cached_tokens / (u.input_tokens || 1))}% cached)`;
-    }
-    bit += ` ↓${u.output_tokens || 0}`;
-    if (u.reasoning_tokens) bit += ` 💭${u.reasoning_tokens}`;
-    metaBits.push(`${bit} tokens`);
-  }
-  if (payload.elapsed != null) metaBits.push(`${payload.elapsed}s`);
-  if (payload.stopped) metaBits.push("⏹ stopped");
-  if (metaBits.length) {
-    const meta = document.createElement("div");
-    meta.className = "msg-meta";
-    meta.textContent = metaBits.join(" · ");
-    div.appendChild(meta);
-  }
+  // Consolidated action + metadata bar
+  const footer = document.createElement("div");
+  footer.className = "msg-footer";
+  const actions = document.createElement("div");
+  actions.className = "msg-actions";
 
-  const fbRow = document.createElement("div");
-  fbRow.className = "fb-row";
+  const mi = MSG_STORE.length;
+  MSG_STORE.push(payload.answer || "");
+  const copyBtn = document.createElement("button");
+  copyBtn.type = "button"; copyBtn.className = "msg-copy"; copyBtn.dataset.mi = mi;
+  copyBtn.innerHTML = ICONS.copy + "<span>Copy</span>";
+
+  const regenBtn = document.createElement("button");
+  regenBtn.type = "button"; regenBtn.className = "regen-btn";
+  regenBtn.innerHTML = ICONS.regen + "<span>Regenerate</span>";
+
+  actions.append(copyBtn, regenBtn);
   for (const rating of ["up", "down"]) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "fb-btn" + (payload.feedback === rating ? " on" : "");
     btn.dataset.rating = rating;
     btn.title = rating === "up" ? "Good response" : "Bad response";
-    btn.textContent = rating === "up" ? "\u{1f44d}" : "\u{1f44e}";
-    fbRow.appendChild(btn);
+    btn.innerHTML = rating === "up" ? ICONS.up : ICONS.down;
+    actions.appendChild(btn);
   }
-  div.appendChild(fbRow);
+  footer.appendChild(actions);
+
+  const metaBits = [];
+  if (payload.usage && (payload.usage.input_tokens || payload.usage.output_tokens)) {
+    const u = payload.usage;
+    let bit = `↑${(u.input_tokens || 0).toLocaleString()}`;
+    if (u.cached_tokens) {
+      bit += ` (${Math.round(100 * u.cached_tokens / (u.input_tokens || 1))}% cached)`;
+    }
+    bit += ` ↓${(u.output_tokens || 0).toLocaleString()}`;
+    if (u.reasoning_tokens) bit += ` · ${u.reasoning_tokens.toLocaleString()} thinking`;
+    metaBits.push(bit);
+  }
+  if (payload.elapsed != null) metaBits.push(`${payload.elapsed}s`);
+  if (payload.stopped) metaBits.push("stopped");
+  if (metaBits.length) {
+    const meta = document.createElement("div");
+    meta.className = "msg-meta";
+    meta.textContent = metaBits.join(" · ");
+    footer.appendChild(meta);
+  }
+  body.appendChild(footer);
 
   const followups = payload.followups || [];
   if (followups.length) {
@@ -1474,63 +2135,97 @@ function addAnswer(payload) {
     fuRow.className = "followups";
     for (const q of followups.slice(0, 3)) {
       const chip = document.createElement("button");
-      chip.type = "button";
-      chip.className = "fu-chip";
-      chip.textContent = q;
+      chip.type = "button"; chip.className = "fu-chip"; chip.dataset.q = q;
+      chip.innerHTML = ICONS.arrow + "<span>" + escapeHtml(q) + "</span>";
       fuRow.appendChild(chip);
     }
-    div.appendChild(fuRow);
+    body.appendChild(fuRow);
   }
 
-  const regenRow = document.createElement("div");
-  regenRow.className = "regen-row";
-  const regenBtn = document.createElement("button");
-  regenBtn.type = "button";
-  regenBtn.className = "regen-btn";
-  regenBtn.textContent = "↻ Regenerate";
-  regenRow.appendChild(regenBtn);
-  div.appendChild(regenRow);
-
+  div.append(avatar, body);
   log.appendChild(div);
+  syncEmptyState();
   maybeScroll();
+}
+
+function setBusyUI(isBusy) {
+  busy = isBusy;
+  if (isBusy) {
+    sendBtn.innerHTML = ICONS.stop;
+    sendBtn.classList.add("stop");
+    sendBtn.title = "Stop generating (Esc)";
+    input.disabled = true;
+  } else {
+    stopping = false;
+    sendBtn.innerHTML = ICONS.send;
+    sendBtn.classList.remove("stop");
+    sendBtn.title = "Send message";
+    input.disabled = false;
+  }
 }
 
 function stopCurrent() {
   if (!busy || stopping || !sessionId) return;
   stopping = true;
-  sendBtn.textContent = "Stopping…";
+  sendBtn.disabled = true;
   fetch("/api/chat/stop", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ session_id: sessionId }),
-  }).catch(() => { stopping = false; sendBtn.textContent = "Stop"; });
+  }).catch(() => { stopping = false; }).finally(() => { sendBtn.disabled = false; });
 }
 
-async function ask(payload) {
-  lastPayload = payload;
-  busy = true;
-  stopping = false;
-  sendBtn.textContent = "Stop";
-  sendBtn.classList.add("stop");
-  input.disabled = true;
-  let progressEl = addProgress(payload.regenerate ? "regenerating..." : "thinking...");
+// Wait until page is visible (mobile tab/app switch recovery)
+function waitUntilVisible() {
+  if (!document.hidden) return Promise.resolve();
+  return new Promise(resolve => {
+    const onVis = () => {
+      if (!document.hidden) {
+        document.removeEventListener("visibilitychange", onVis);
+        resolve();
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
+  });
+}
 
-  // Streaming answer bubble: deltas accumulate in streamBuf and re-render
-  // (throttled) until the final answer event replaces the whole thing.
-  let streamDiv = null, streamBuf = "", streamTimer = null;
+// Core SSE consumer with automatic mobile tab-switch / network-drop recovery.
+async function runChatStream(initialFetchFn, initialLabel) {
+  setBusyUI(true);
+  stopping = false;
+
+  let progressEl = addProgress(initialLabel);
+  let streamDiv = null, streamMd = null, streamBuf = "", streamTimer = null;
+  let reasonDiv = null, reasonBody = null;
+  let completed = false;
+
   function renderStream() {
     streamTimer = null;
-    if (streamDiv) {
-      streamDiv.innerHTML = renderMarkdown(streamBuf);
+    if (streamMd) {
+      streamMd.innerHTML = renderMarkdown(streamBuf);
       maybeScroll();
     }
   }
-
-  // Reasoning block: collapsed, lives above the answer, and is cleared along with
-  // the rest of the streaming scaffolding when the final answer lands. It is
-  // deliberately not persisted - the transcript stores answers, not thinking.
-  let reasonDiv = null, reasonBody = null;
-  function appendReasoning(text) {
+  function ensureStreamBubble() {
+    if (!streamDiv) {
+      if (progressEl) { progressEl.remove(); progressEl = null; }
+      streamDiv = document.createElement("div");
+      streamDiv.className = "msg assistant streaming";
+      const av = document.createElement("div");
+      av.className = "ai-avatar"; av.innerHTML = ICONS.sparkle;
+      const bd = document.createElement("div");
+      bd.className = "ai-body";
+      streamMd = document.createElement("div");
+      streamMd.className = "md ai-md";
+      bd.appendChild(streamMd);
+      streamDiv.append(av, bd);
+      log.appendChild(streamDiv);
+      syncEmptyState();
+      maybeScroll();
+    }
+  }
+  function appendReasoning(text, replace = false) {
+    if (!text) return;
     if (!reasonDiv) {
       reasonDiv = document.createElement("details");
       reasonDiv.className = "reasoning";
@@ -1541,42 +2236,29 @@ async function ask(payload) {
       reasonDiv.append(summary, reasonBody);
       log.appendChild(reasonDiv);
     }
-    reasonBody.textContent += text;
+    reasonBody.textContent = replace ? text : (reasonBody.textContent + text);
     if (reasonDiv.open) reasonBody.scrollTop = reasonBody.scrollHeight;
     maybeScroll();
   }
+  function setProgress(text, isReconnecting = false) {
+    if (progressEl) progressEl.remove();
+    progressEl = addProgress(text, isReconnecting);
+  }
   function clearStream() {
     if (streamTimer) { clearTimeout(streamTimer); streamTimer = null; }
-    if (streamDiv) { streamDiv.remove(); streamDiv = null; }
+    if (streamDiv) { streamDiv.remove(); streamDiv = null; streamMd = null; }
     if (progressEl) { progressEl.remove(); progressEl = null; }
     if (reasonDiv) { reasonDiv.remove(); reasonDiv = null; reasonBody = null; }
   }
 
-  try {
-    const resp = await fetch("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: payload.message || "",
-                             regenerate: !!payload.regenerate,
-                             effort: effortSel.value,
-                             session_id: sessionId }),
-    });
-    if (!resp.ok) {
-      const body = await resp.json().catch(() => ({}));
-      clearStream();
-      addError(body.error || `Request failed (${resp.status})`);
-      return;
-    }
-
+  async function readSSE(resp) {
     const reader = resp.body.getReader();
     const decoder = new TextDecoder();
     let buf = "";
-
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
       buf += decoder.decode(value, { stream: true });
-
       let idx;
       while ((idx = buf.indexOf("\n\n")) !== -1) {
         const frame = buf.slice(0, idx);
@@ -1595,50 +2277,128 @@ async function ask(payload) {
           sessionId = evt.session_id;
           localStorage.setItem("vault_qa_session_id", sessionId);
           if (typeof evt.notes === "number") updateBadge(evt.notes, evt.chunks);
+        } else if (eventType === "snapshot") {
+          if (evt.reasoning) appendReasoning(evt.reasoning, true);
+          if (evt.delta) {
+            streamBuf = evt.delta;
+            ensureStreamBubble();
+            renderStream();
+          } else if (evt.progress) {
+            setProgress(formatProgress(evt.progress));
+          }
         } else if (eventType === "progress") {
-          if (progressEl) progressEl.remove();
-          const argStr = Object.values(evt.args || {}).join(" ");
-          progressEl = addProgress(`${evt.tool}: ${argStr}`.trim());
+          setProgress(formatProgress(evt));
         } else if (eventType === "reasoning") {
           if (progressEl) { progressEl.remove(); progressEl = null; }
           appendReasoning(evt.text || "");
         } else if (eventType === "delta") {
-          if (!streamDiv) {
-            if (progressEl) { progressEl.remove(); progressEl = null; }
-            streamDiv = document.createElement("div");
-            streamDiv.className = "msg assistant md streaming";
-            log.appendChild(streamDiv);
-            maybeScroll();
-          }
+          ensureStreamBubble();
           streamBuf += evt.text || "";
-          if (!streamTimer) streamTimer = setTimeout(renderStream, 120);
+          if (!streamTimer) streamTimer = setTimeout(renderStream, 90);
         } else if (eventType === "answer") {
           clearStream();
           addAnswer(evt);
-          lastPayload = null;   // completed (or stopped); nothing to retry
+          lastPayload = null;
+          completed = true;
         } else if (eventType === "error") {
           clearStream();
           addError(evt.message || "Unknown error");
+          completed = true;
+        } else if (eventType === "idle") {
+          // Run finished before we reconnected; hydrate the latest transcript
+          completed = true;
+          clearStream();
+          if (sessionId) {
+            const sResp = await fetch("/api/sessions/" + encodeURIComponent(sessionId));
+            if (sResp.ok) {
+              const sd = await sResp.json();
+              resetView();
+              renderTranscript(sd.transcript);
+              scroller.scrollTop = scroller.scrollHeight;
+            }
+          }
         }
       }
+    }
+  }
+
+  try {
+    let resp = await initialFetchFn();
+    if (!resp.ok) {
+      const body = await resp.json().catch(() => ({}));
+      clearStream();
+      addError(body.error || `Request failed (${resp.status})`);
+      return;
+    }
+
+    try {
+      await readSSE(resp);
+    } catch (streamErr) {
+      // Mobile tab/app switch or brief drop: seamlessly re-attach instead of failing!
+      if (!sessionId) throw streamErr;
+    }
+
+    // Reconnect loop if stream ended without a terminal event (answer/error/idle)
+    let attempt = 0;
+    const delays = [600, 1200, 2200, 3500, 5000];
+    while (!completed && sessionId && attempt < delays.length) {
+      setProgress(document.hidden ? "Paused in background — will resume on return…" : "Reconnecting to live response…", true);
+      await waitUntilVisible();
+      setProgress("Reconnecting to live response…", true);
+      try {
+        const reResp = await fetch("/api/sessions/" + encodeURIComponent(sessionId) + "/stream");
+        if (!reResp.ok) throw new Error(`HTTP ${reResp.status}`);
+        await readSSE(reResp);
+        if (!completed) {
+          // Stream closed cleanly without terminal event; short wait before retry
+          await new Promise(r => setTimeout(r, delays[attempt++]));
+        }
+      } catch (e) {
+        await new Promise(r => setTimeout(r, delays[attempt++]));
+      }
+    }
+
+    if (!completed) {
+      clearStream();
+      addError("Connection lost while streaming. Tap Retry or refresh to check if the answer completed.");
     }
   } catch (err) {
     clearStream();
     addError("Connection error: " + err.message);
   } finally {
-    busy = false;
-    stopping = false;
-    sendBtn.textContent = "Send";
-    sendBtn.classList.remove("stop");
-    input.disabled = false;
-    input.focus();
-    refreshSidebar();   // new session / fresh title / recency reorder
+    setBusyUI(false);
+    if (!MOBILE.matches) input.focus();
+    refreshSidebar();
   }
+}
+
+function ask(payload) {
+  lastPayload = payload;
+  return runChatStream(
+    () => fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: payload.message || "",
+        regenerate: !!payload.regenerate,
+        effort: effortSel.value,
+        session_id: sessionId,
+      }),
+    }),
+    payload.regenerate ? "Regenerating…" : "Thinking…"
+  );
+}
+
+function attachToLiveSession(sid) {
+  return runChatStream(
+    () => fetch("/api/sessions/" + encodeURIComponent(sid) + "/stream"),
+    "Resuming live response…"
+  );
 }
 
 form.addEventListener("submit", (e) => {
   e.preventDefault();
-  if (busy) { stopCurrent(); return; }   // Send is morphed into Stop while in flight
+  if (busy) { stopCurrent(); return; }
   const text = input.value.trim();
   if (!text) return;
   addMsg(text, "user");
@@ -1647,11 +2407,8 @@ form.addEventListener("submit", (e) => {
   ask({ message: text });
 });
 
-// Effort persists across reloads but is never stored server-side: it's a property
-// of how you're asking right now, not of the session. "default" defers to
-// VAULT_QA_LLM_REASONING_EFFORT (falling back to LLM_REASONING_EFFORT) on the server.
 effortSel.value = localStorage.getItem("vault_qa_effort") || "default";
-if (!effortSel.value) effortSel.value = "default";  // stale/removed option
+if (!effortSel.value) effortSel.value = "default";
 effortSel.addEventListener("change", () => {
   localStorage.setItem("vault_qa_effort", effortSel.value);
 });
@@ -1666,43 +2423,38 @@ if (sessionId) {
       const d = await resp.json();
       updateBadge(d.notes != null ? d.notes : metaNotes, d.chunks != null ? d.chunks : null);
       renderTranscript(d.transcript);
-      log.scrollTop = log.scrollHeight;
+      scroller.scrollTop = scroller.scrollHeight;
+      if (d.in_flight) attachToLiveSession(sessionId);
     } catch (e) {
-      // Session was deleted (or the store was wiped) since last visit.
       sessionId = null;
       localStorage.removeItem("vault_qa_session_id");
     }
   })();
 }
+
 // --- Tabs & Views ---
 document.querySelectorAll('.tab').forEach(t => {
   t.addEventListener('click', () => {
     document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
     t.classList.add('active');
-    document.querySelectorAll('.view').forEach(v => v.style.display = 'none');
-    
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+
     const viewId = t.dataset.view;
     const view = document.getElementById(viewId);
+    view.classList.add('active');
+
     if (viewId === 'view-chat') {
-      view.style.display = 'flex';
       maybeScroll();
     } else if (viewId === 'view-settings') {
-      view.style.display = 'flex';
       loadSettingsList();
     } else if (viewId === 'view-logs') {
-      view.style.display = 'flex';
       loadLogsList();
-    } else if (viewId === 'view-simulator') {
-      view.style.display = 'flex';
     } else if (viewId === 'view-obsidian') {
-      view.style.display = 'flex';
       const iframe = document.getElementById('obsidian-iframe');
       const warning = document.getElementById('obsidian-insecure-warning');
       const link = document.getElementById('obsidian-direct-link');
-      
       const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
       const isSecure = window.isSecureContext;
-      
       if (!isSecure && !isLocalhost) {
         iframe.style.display = 'none';
         warning.style.display = 'flex';
@@ -1715,28 +2467,25 @@ document.querySelectorAll('.tab').forEach(t => {
         }
       }
     }
-    
+
     const isChat = viewId === 'view-chat';
-    document.getElementById('new-chat').style.display = isChat ? 'block' : 'none';
-    document.getElementById('export-wrap').style.display = isChat ? 'block' : 'none';
-    document.getElementById('sb-toggle').style.display = isChat ? 'block' : 'none';
-    
+    document.getElementById('new-chat').style.display = isChat ? '' : 'none';
+    document.getElementById('export-wrap').style.display = isChat ? '' : 'none';
+    document.getElementById('sb-toggle').style.display = isChat ? '' : 'none';
+
     if (!isChat) {
-      document.getElementById('sidebar').classList.add('collapsed');
-    } else {
-      if (localStorage.getItem("vault_qa_sidebar") !== "0" && !MOBILE.matches) {
-        document.getElementById('sidebar').classList.remove('collapsed');
-      }
+      sidebar.classList.add('collapsed');
+      syncBackdrop();
+    } else if (localStorage.getItem("vault_qa_sidebar") !== "0" && !MOBILE.matches) {
+      sidebar.classList.remove('collapsed');
+      syncBackdrop();
     }
   });
 });
 
 // --- Settings ---
-// The settings UI is organized by topic, not by config file: "All Settings"
-// renders every option from .env (plus the run times from crontab) as one
-// friendly form with a single Save. Raw files stay reachable under Advanced.
-let currentSettingFile = null;   // '__all__', a filename, or null (action panel)
-let scheduleState = null;        // parsed crontab backing the Schedule card
+let currentSettingFile = null;
+let scheduleState = null;
 
 const FILE_LABELS = {
   "crontab": "Schedule file (crontab)",
@@ -1787,8 +2536,6 @@ async function loadSettingsList() {
     const data = await res.json();
     const list = document.getElementById('settings-list');
     list.innerHTML = '';
-    // Raw .env is deliberately not listed: every key in it (known or unknown)
-    // is already editable from the All Settings form.
     data.files.filter(f => f !== '.env').forEach(f => {
       const el = document.createElement('div');
       el.className = 'settings-item';
@@ -1821,11 +2568,7 @@ async function loadSettingsList() {
 }
 document.getElementById('settings-all-item').onclick = () => renderAllSettings();
 
-// Every known setting, in display order. Category names must match CATEGORIES.
-// `default` makes a key render even when it isn't in .env yet (it's only
-// written once the user changes it). `subhead` opens a labelled sub-group.
 const envSchema = {
-  // Work Digest
   "DIGEST_FROM": { label: "Sender address", category: "Work Digest", type: "text", default: "", desc: "Only email from this address is treated as a work digest." },
   "DIGEST_SUBJECT_PATTERN": { label: "Subject filter (optional)", category: "Work Digest", type: "text", default: "", desc: "Only subjects matching this pattern count. Leave blank to accept any subject from the sender." },
   "DIGEST_NOTE_SUBJECT_PATTERN": { label: "Ad-hoc note subject filter", category: "Work Digest", type: "text", default: "obsidian note", desc: "Emails from the same sender whose subject matches this are filed as free-form work notes (daily journal + topic notes) instead of being parsed as a daily summary. Route them into the same mail folder. Blank disables ad-hoc notes." },
@@ -1833,14 +2576,12 @@ const envSchema = {
   "DRY_RUN": { label: "Dry run — propose only", category: "Work Digest", type: "toggle", default: "1", desc: "When on, the digest job writes its filing plan to a proposal (see Review Proposals on the left) instead of changing the vault. Turn off to file for real. Governs only the work digest — every other source has its own dry-run switch. Saving applies from the next run — no restart needed." },
   "DIGEST_MAX_LOOPS": { label: "Agent step budget (loops)", category: "Work Digest", type: "number", default: "60", desc: "Max tool-calling turns the filing agent gets. Real digests regularly exhaust 30 (the run then shows as \"unreported\" in the Filing Log), so 60 is the recommended working value. More loops = more tokens, but only when used." },
 
-  // Personal Email
   "PERSONAL_MAIL_DRY_RUN": { label: "Dry run — propose only", category: "Personal Email", type: "toggle", default: "1", desc: "Independent of the work digest's dry run, so one can go live while the other still proposes. Dry runs leave no trace — nothing is marked as processed. Saving applies from the next run — no restart needed." },
   "PERSONAL_MAIL_MAX_LOOPS": { label: "Agent step budget (loops)", category: "Personal Email", type: "number", default: "30", desc: "Max tool-calling turns the triage/filing agent gets per pass. More loops = more tokens." },
   "PERSONAL_MAIL_FOLDER": { label: "Mail folder", category: "Personal Email", type: "text", default: "Inbox", desc: "The folder to triage. Nested folders are written \"Parent/Child\"." },
   "PERSONAL_MAIL_MAX_PER_RUN": { label: "Max emails per run", category: "Personal Email", type: "number", default: "25", desc: "A backlog drains at this pace per nightly run. The Run Email Ingestion action can drain a whole backlog at once." },
   "PERSONAL_MAIL_LOOKBACK_DAYS": { label: "Lookback (days)", category: "Personal Email", type: "number", default: "0", desc: "How far before setup to backfill. 0 = only mail arriving after setup. Raising it backfills older mail; already-processed email is never re-filed." },
 
-  // Telegram
   "TELEGRAM_API_ID": { label: "API ID", category: "Telegram", type: "text", default: "", desc: "From https://my.telegram.org → API development tools. Required to connect." },
   "TELEGRAM_API_HASH": { label: "API hash", category: "Telegram", type: "password", default: "", desc: "The API hash paired with the API ID above. Treated as a secret." },
   "TELEGRAM_DRY_RUN": { label: "Dry run — propose only", category: "Telegram", type: "toggle", default: "1", desc: "When on, Telegram filing writes a proposal instead of changing the vault. Independent of the other sources (the Work Digest dry-run switch does not apply here). Saving applies from the next run — no restart needed." },
@@ -1856,7 +2597,6 @@ const envSchema = {
   "TELEGRAM_LLM_API_KEY": { label: "API key", category: "Telegram", type: "password", default: "" },
   "TELEGRAM_LLM_MODEL": { label: "Model name", category: "Telegram", type: "text", default: "" },
 
-  // WhatsApp
   "WHATSAPP_DRY_RUN": { label: "Dry run — propose only", category: "WhatsApp", type: "toggle", default: "1", desc: "When on, WhatsApp filing writes a proposal instead of changing the vault. Independent of the other sources (the Work Digest dry-run switch does not apply here). Saving applies from the next run — no restart needed." },
   "WHATSAPP_SYNC_FULL_HISTORY": { label: "Sync full history on pair", category: "WhatsApp", type: "toggle", default: "1", desc: "Ask WhatsApp to send the linked device your full history when you pair. Keep your phone online during the initial sync. Read by the bridge — applies after `docker compose up -d` on the host." },
   "WHATSAPP_INCLUDE_CHATS": { label: "Include chats", category: "WhatsApp", type: "text", default: "", desc: "Comma-separated chat names or JIDs. A non-empty list is an allowlist. Copy exact names from the Connections page." },
@@ -1869,12 +2609,10 @@ const envSchema = {
   "WHATSAPP_LLM_API_KEY": { label: "API key", category: "WhatsApp", type: "password", default: "" },
   "WHATSAPP_LLM_MODEL": { label: "Model name", category: "WhatsApp", type: "text", default: "" },
 
-  // Stitch
   "STITCH_APPLY_LINKS": { label: "Apply links live", category: "Stitch", type: "toggle", default: "0", desc: "Off = report-only: findings land in staging/stitch/proposed.md, the vault is never touched. On = the agent may append \"See also\" cross-links to related notes. Note merges are always proposal-only, in both modes." },
   "STITCH_MAX_TOPICS": { label: "Notes examined per run", category: "Stitch", type: "number", default: "20", desc: "How many of last night's touched notes it examines (newest first)." },
   "STITCH_MAX_LOOPS": { label: "Agent step budget (loops)", category: "Stitch", type: "number", default: "40", desc: "Max tool-calling turns the stitch agent gets per run." },
 
-  // AI Model
   "LLM_BASE_URL": { label: "Service address (base URL)", category: "AI Model", type: "text", default: "", desc: "The AI provider's OpenAI-compatible endpoint. Use a preset above or paste your provider's URL." },
   "LLM_API_KEY": { label: "API key", category: "AI Model", type: "password", default: "", desc: "From your AI provider. Leave blank for a local Ollama server — local servers don't check it." },
   "LLM_MODEL": { label: "Model name", category: "AI Model", type: "text", default: "", desc: "e.g. deepseek-v4-flash — or for Ollama, a model you've pulled, like qwen2.5:14b. Note: deepseek-chat and deepseek-reasoner were retired by DeepSeek on 2026-07-24 and no longer work." },
@@ -1890,23 +2628,18 @@ const envSchema = {
   "EMBED_MODEL": { label: "Embedding model", category: "AI Model", type: "text", default: "", desc: "e.g. nomic-embed-text (Ollama) or text-embedding-3-small (OpenAI-compatible)." },
   "EMBED_API_KEY": { label: "API key", category: "AI Model", type: "password", default: "", desc: "Leave blank for a local Ollama server." },
 
-  // Notifications
   "NTFY_TOPIC": { label: "ntfy topic", category: "Notifications", type: "text", default: "", desc: "e.g. copilot-digest-a1b2c3. Anyone who knows the topic can read your notifications, so make it unguessable." },
 
-  // Microsoft Account
   "GRAPH_CLIENT_ID": { label: "App (client) ID", category: "Microsoft Account", type: "text", default: "", desc: "The Application (client) ID from your Azure Entra app registration (see the README for the one-time setup)." },
   "GRAPH_TENANT": { label: "Account type", category: "Microsoft Account", type: "select", options: ["consumers", "common", "organizations"], default: "consumers", desc: "\"consumers\" for personal Microsoft accounts (Hotmail / Outlook.com)." },
 
-  // Chat Assistant
   "VAULT_QA_MAX_TURNS": { label: "Chat memory (turns)", category: "Chat Assistant", type: "number", default: "20", desc: "How many back-and-forth turns the assistant remembers per chat." },
   "VAULT_QA_EXCLUDE_DIRS": { label: "Excluded folders", category: "Chat Assistant", type: "text", default: "", desc: "Comma-separated vault folders to hide from chat (index, relevance search, grep, glob) — e.g. Learning, Templates or Learning/HTB Academy. Case-insensitive; Attachments and smart-chats are always excluded. Applies immediately to new chats." },
   "VAULT_QA_RECENCY_HALFLIFE_DAYS": { label: "Freshness boost half-life (days)", category: "Chat Assistant", type: "number", default: "90", desc: "Search ranks newer notes higher; a note's boost halves every this-many days." },
   "VAULT_QA_RECENCY_FLOOR": { label: "Freshness floor (0–1)", category: "Chat Assistant", type: "text", default: "0.5", desc: "How far old notes can sink in search ranking. 1 disables the age penalty entirely." },
 
-  // Safety & Backups
   "BACKUP_RETENTION_DAYS": { label: "Keep backups for (days)", category: "Safety & Backups", type: "number", default: "14", desc: "Pre-run snapshots older than this are deleted. Snapshots are incremental — unchanged files cost no extra space." },
 
-  // Advanced
   "VAULT_QA_PORT": { label: "Chat UI port", category: "Advanced", type: "number", default: "8420" },
   "VAULT_QA_MAX_SESSIONS": { label: "Chat session cache size", category: "Advanced", type: "number", default: "50" },
   "VAULT_QA_DB": { label: "Chat history database", category: "Advanced", type: "text", default: "/data/sessions.db" },
@@ -1923,26 +2656,22 @@ const envSchema = {
 };
 
 function selectNavItem(el) {
-  document.querySelectorAll('.settings-item').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('#settings-sidebar .settings-item').forEach(x => x.classList.remove('active'));
   if (el) el.classList.add('active');
 }
 
 function makeEnvField(key, value, synthetic) {
   const schema = envSchema[key] || { label: key, type: "text", desc: "Custom setting from .env (not recognized by this page)." };
-
   const group = document.createElement('div');
   group.className = 'form-group';
-
   const header = document.createElement('div');
   header.className = 'form-header';
-
   const infoDiv = document.createElement('div');
   infoDiv.className = 'form-info';
   const label = document.createElement('label');
   label.className = 'form-label';
   label.textContent = schema.label;
   infoDiv.appendChild(label);
-
   if (schema.desc) {
     const desc = document.createElement('div');
     desc.className = 'form-comment';
@@ -1951,58 +2680,48 @@ function makeEnvField(key, value, synthetic) {
   }
   header.appendChild(infoDiv);
 
-  let input;
+  let inp;
   if (schema.type === 'toggle') {
     const switchDiv = document.createElement('label');
     switchDiv.className = 'switch';
-    input = document.createElement('input');
-    input.type = 'checkbox';
-    input.className = 'env-input';
-    input.dataset.key = key;
-    input.checked = value === '1' || value.toLowerCase() === 'true';
+    inp = document.createElement('input');
+    inp.type = 'checkbox';
+    inp.className = 'env-input';
+    inp.dataset.key = key;
+    inp.checked = value === '1' || value.toLowerCase() === 'true';
     const slider = document.createElement('span');
     slider.className = 'slider';
-    switchDiv.appendChild(input);
-    switchDiv.appendChild(slider);
+    switchDiv.append(inp, slider);
     header.appendChild(switchDiv);
   } else if (schema.type === 'select') {
-    input = document.createElement('select');
-    input.className = 'form-select env-input';
-    input.dataset.key = key;
-    input.style.width = '200px';
+    inp = document.createElement('select');
+    inp.className = 'form-select env-input';
+    inp.dataset.key = key;
+    inp.style.width = '200px';
     schema.options.forEach(opt => {
       const o = document.createElement('option');
-      o.value = opt;
-      o.textContent = opt;
+      o.value = opt; o.textContent = opt;
       if (value === opt) o.selected = true;
-      input.appendChild(o);
+      inp.appendChild(o);
     });
-    header.appendChild(input);
+    header.appendChild(inp);
   } else {
-    input = document.createElement('input');
-    input.type = schema.type || 'text';
-    input.className = 'form-input env-input';
-    input.dataset.key = key;
-    input.value = value;
-    input.style.flex = '1';
-    input.style.maxWidth = '300px';
-    input.style.minWidth = '160px';
-    header.appendChild(input);
+    inp = document.createElement('input');
+    inp.type = schema.type || 'text';
+    inp.className = 'form-input env-input';
+    inp.dataset.key = key;
+    inp.value = value;
+    inp.style.flex = '1'; inp.style.maxWidth = '300px'; inp.style.minWidth = '160px';
+    header.appendChild(inp);
   }
   if (synthetic) {
-    // Not present in .env yet; the save handler only writes it once the
-    // user actually changes it from the built-in default.
-    input.dataset.synthetic = '1';
-    input.dataset.default = value;
+    inp.dataset.synthetic = '1';
+    inp.dataset.default = value;
   }
-
   group.appendChild(header);
   return group;
 }
 
-// The Schedule card is backed by the crontab file rather than .env: the three
-// known job lines are parsed into time (and weekday) pickers, and saving
-// rewrites only those fields on those lines, preserving comments and flags.
 function parseCrontab(text) {
   const lines = text.split('\n');
   const jobs = {};
@@ -2027,6 +2746,7 @@ function buildScheduleCard(section, cronText) {
     const header = document.createElement('div');
     header.className = 'form-header';
     const info = document.createElement('div');
+    info.className = 'form-info';
     const label = document.createElement('label');
     label.className = 'form-label';
     label.textContent = j.label;
@@ -2039,26 +2759,23 @@ function buildScheduleCard(section, cronText) {
     header.appendChild(info);
     if (job) {
       const controls = document.createElement('div');
-      controls.style.cssText = 'display:flex; gap:0.5rem; align-items:center; flex-shrink:0;';
+      controls.style.cssText = 'display:flex; gap:8px; align-items:center; flex-shrink:0;';
       if (j.weekly) {
         const sel = document.createElement('select');
         sel.className = 'form-select';
         sel.id = 'sched-' + j.id + '-dow';
-        sel.style.width = '130px';
+        sel.style.width = '130px'; sel.style.minWidth = '130px';
         DOW_NAMES.forEach((n, i) => {
           const o = document.createElement('option');
-          o.value = i;
-          o.textContent = n;
+          o.value = i; o.textContent = n;
           if (String(i) === String(job.dow)) o.selected = true;
           sel.appendChild(o);
         });
         controls.appendChild(sel);
       }
       const t = document.createElement('input');
-      t.type = 'time';
-      t.className = 'form-input';
-      t.id = 'sched-' + j.id;
-      t.style.width = '120px';
+      t.type = 'time'; t.className = 'form-input'; t.id = 'sched-' + j.id;
+      t.style.width = '120px'; t.style.minWidth = '120px';
       t.value = String(job.hour).padStart(2, '0') + ':' + String(job.min).padStart(2, '0');
       controls.appendChild(t);
       header.appendChild(controls);
@@ -2068,7 +2785,6 @@ function buildScheduleCard(section, cronText) {
   });
 }
 
-// Returns the rewritten crontab content, or null when nothing changed.
 function buildCrontabContent() {
   if (!scheduleState) return null;
   const lines = scheduleState.lines.slice();
@@ -2102,7 +2818,7 @@ async function renderAllSettings() {
   formDiv.innerHTML = '';
   document.getElementById('settings-save-row').style.display = 'flex';
   const status = document.getElementById('settings-status');
-  status.textContent = 'Loading...';
+  status.textContent = 'Loading…';
 
   let envData = null, cronText = null;
   try {
@@ -2124,8 +2840,6 @@ async function renderAllSettings() {
   const envMap = new Map();
   (envData.fields || []).forEach(f => { if (f.type === 'kv') envMap.set(f.key, f.value); });
 
-  // One card per category in fixed, task-first order, plus a sidebar
-  // quick-link per card that scrolls to it.
   const sections = {};
   const catList = document.getElementById('settings-cat-list');
   catList.innerHTML = '';
@@ -2157,9 +2871,8 @@ async function renderAllSettings() {
     catList.appendChild(nav);
   });
 
-  // Provider presets: one click fills the AI endpoint fields.
   const presetRow = document.createElement('div');
-  presetRow.style.cssText = 'display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:1.1rem;';
+  presetRow.style.cssText = 'display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;';
   LLM_PRESETS.forEach(p => {
     const b = document.createElement('button');
     b.className = 'preset-btn';
@@ -2193,8 +2906,6 @@ async function renderAllSettings() {
     const present = envMap.has(key);
     sec.appendChild(makeEnvField(key, present ? envMap.get(key) : (s.default || ''), !present));
   });
-  // Anything in .env this page doesn't know still shows up, under Advanced,
-  // so no setting is ever reachable only by hand-editing the file.
   envMap.forEach((value, key) => {
     if (!knownKeys.has(key)) sections["Advanced"].appendChild(makeEnvField(key, value, false));
   });
@@ -2207,8 +2918,7 @@ async function renderAllSettings() {
     err.textContent = "Couldn't load the schedule file — edit it under Advanced instead.";
     sections["Schedule"].appendChild(err);
   }
-
-  status.textContent = '';
+  status.textContent = 'Ready';
 }
 
 async function loadSetting(filename, el) {
@@ -2221,13 +2931,13 @@ async function loadSetting(filename, el) {
   document.getElementById('settings-save-row').style.display = 'flex';
   const status = document.getElementById('settings-status');
   const txtArea = document.getElementById('settings-textarea');
-  status.textContent = 'Loading...';
+  status.textContent = 'Loading…';
   try {
     const res = await fetch('/api/settings/' + filename);
     const data = await res.json();
     txtArea.style.display = 'block';
     txtArea.value = data.content || '';
-    status.textContent = data.error ? ('Error: ' + data.error) : '';
+    status.textContent = data.error ? ('Error: ' + data.error) : filename;
   } catch (e) {
     status.textContent = 'Error loading file';
   }
@@ -2236,7 +2946,7 @@ async function loadSetting(filename, el) {
 document.getElementById('settings-save').onclick = async () => {
   if (!currentSettingFile) return;
   const status = document.getElementById('settings-status');
-  status.textContent = 'Saving...';
+  status.textContent = 'Saving…';
   try {
     let needsRestart = false;
     if (currentSettingFile === '__all__') {
@@ -2248,8 +2958,6 @@ document.getElementById('settings-save').onclick = async () => {
           const defNorm = inp.type === 'checkbox'
             ? ((def === '1' || def.toLowerCase() === 'true') ? '1' : '0')
             : def;
-          // Still at the built-in default: keep it out of .env so unrelated
-          // saves don't materialise every defaulted key.
           if (val === defNorm) return;
         }
         updates[inp.dataset.key] = val;
@@ -2260,7 +2968,7 @@ document.getElementById('settings-save').onclick = async () => {
         body: JSON.stringify({ updates })
       });
       if (!res.ok) throw new Error('saving settings failed');
-      dryDefaults = {};  // the run-dialog defaults may just have changed
+      dryDefaults = {};
 
       const cronContent = buildCrontabContent();
       if (cronContent !== null) {
@@ -2271,9 +2979,6 @@ document.getElementById('settings-save').onclick = async () => {
         });
         if (!cres.ok) throw new Error('saving schedule failed');
       }
-      // .env settings apply from the next run automatically (the pipeline's
-      // entry scripts re-read the live .env); only the schedule needs a
-      // restart, because supercronic reads the crontab once at startup.
       needsRestart = cronContent !== null;
     } else {
       const res = await fetch('/api/settings/' + currentSettingFile, {
@@ -2282,7 +2987,6 @@ document.getElementById('settings-save').onclick = async () => {
         body: JSON.stringify({ content: document.getElementById('settings-textarea').value })
       });
       if (!res.ok) throw new Error('saving failed');
-      // Prompt/proposal edits are read fresh on the next run - no restart.
       needsRestart = currentSettingFile === 'crontab';
     }
 
@@ -2290,22 +2994,18 @@ document.getElementById('settings-save').onclick = async () => {
       status.textContent = 'Saved!';
       setTimeout(() => { if (status.textContent === 'Saved!') status.textContent = ''; }, 2000);
     } else {
-      status.textContent = 'Saved. Changes apply from the next run - nightly or manual - '
-        + 'automatically. (Chat-assistant and WhatsApp-bridge settings additionally need '
-        + '"docker compose up -d" on the host.)';
+      status.textContent = 'Saved — changes apply on the next run automatically.';
       setTimeout(() => {
-        if (status.textContent.startsWith('Saved.')) status.textContent = '';
-      }, 8000);
+        if (status.textContent.startsWith('Saved')) status.textContent = 'Ready';
+      }, 6000);
     }
 
     if (needsRestart && confirm('Saved. The scheduler only re-reads the schedule on restart. Restart now?')) {
-      status.textContent = 'Restarting...';
+      status.textContent = 'Restarting…';
       const rres = await fetch('/api/system/restart', { method: 'POST' });
       if (rres.ok) {
         status.textContent = 'Restart initiated. Give it a few seconds, then refresh the page.';
       } else {
-        // e.g. refused because an ingestion run is in progress (HTTP 409) -
-        // the save itself succeeded; only the restart was declined.
         const err = (await rres.json().catch(() => ({}))).error;
         status.textContent = err || 'Failed to restart.';
       }
@@ -2345,9 +3045,7 @@ async function loadLogsList() {
       const activeEl = [...list.children].find(c => c.textContent === currentLogFile);
       if (activeEl) activeEl.classList.add('active');
     }
-  } catch (e) {
-    console.error(e);
-  }
+  } catch (e) { console.error(e); }
 }
 
 async function fetchLog() {
@@ -2356,21 +3054,15 @@ async function fetchLog() {
     const lines = document.getElementById('logs-lines').value;
     const res = await fetch(`/api/logs/${currentLogFile}?lines=${lines}`);
     const data = await res.json();
-    
     document.getElementById('logs-current').textContent = data.name;
     document.getElementById('logs-meta').textContent = `Showing ${data.shown_lines} of ${data.total_lines} lines`;
-    
     const content = document.getElementById('logs-content');
     const isAtBottom = content.scrollHeight - content.scrollTop <= content.clientHeight + 10;
-    
     content.textContent = data.content;
-    
     if (isAtBottom || document.getElementById('logs-follow').checked) {
       content.scrollTop = content.scrollHeight;
     }
-  } catch (e) {
-    console.error(e);
-  }
+  } catch (e) { console.error(e); }
 }
 
 document.getElementById('logs-refresh').onclick = fetchLog;
@@ -2384,11 +3076,11 @@ document.getElementById('logs-follow').onchange = (e) => {
   }
 };
 
-// --- Manual ingestion (settings > Actions) ---
+// --- Manual ingestion ---
 let ingestPollTimer = null;
 let ingestSource = 'personal';
 let ingestLastStatus = {};
-let dryDefaults = {};   // per-source cache; cleared on save and on panel open
+let dryDefaults = {};
 
 const WINDOW_SOURCES = ['personal', 'telegram', 'whatsapp'];
 const INGEST_TITLES = {
@@ -2398,19 +3090,15 @@ const INGEST_TITLES = {
 const INGEST_DESC = {
   personal: 'Runs the personal-inbox triage now, instead of waiting for the nightly cron run. To backfill older mail, set a lookback (rewinds the watermark, never forward) or an explicit start/end window (ignores the watermark and leaves it untouched). Already-processed emails are never re-filed.',
   digest: 'Runs the work-digest filing now, instead of waiting for the nightly cron run. Optionally backfill a specific work date.',
-  telegram: 'Runs Telegram chat filing now. To backfill history, set a lookback or an explicit start/end window (Start date accepts "all" via the field placeholder is not supported here - use Settings TELEGRAM_START_DATE=all for the full history). Already-filed messages are never re-filed. Log in first on the Connections page.',
+  telegram: 'Runs Telegram chat filing now. To backfill history, set a lookback or an explicit start/end window. Already-filed messages are never re-filed. Log in first on the Connections page.',
   whatsapp: 'Runs WhatsApp chat filing now, reading messages the always-on bridge has captured. Set a lookback or start/end window to backfill. Pair the phone first on the Connections page; the bridge must be connected.',
 };
-
 const DRY_KEYS = {
   digest: 'DRY_RUN', personal: 'PERSONAL_MAIL_DRY_RUN',
   telegram: 'TELEGRAM_DRY_RUN', whatsapp: 'WHATSAPP_DRY_RUN',
 };
 
 async function loadDryDefault(source) {
-  // The dry-run toggle defaults to whatever the nightly job uses (the source's
-  // .env switch): absent or "1" => dry-run on; "0" => live. Mirrors the
-  // ${VAR:-1} resolution in run-ingest.sh.
   try {
     const res = await fetch('/api/settings/.env');
     const data = await res.json();
@@ -2433,7 +3121,7 @@ async function syncIngestSourceUI() {
     const src = ingestSource;
     const v = await loadDryDefault(src);
     dryDefaults[src] = v;
-    if (src !== ingestSource) return;  // user switched source mid-fetch
+    if (src !== ingestSource) return;
   }
   const dryDef = dryDefaults[ingestSource];
   dry.checked = dryDef;
@@ -2444,11 +3132,10 @@ async function syncIngestSourceUI() {
        ? '' : 'Dry runs leave the ledger and watermark untouched; single pass only (drain has no effect). ')
     + "Defaults to this source's nightly dry-run setting from Settings"
     + (dryDef ? " (currently: dry run)." : " (currently: LIVE).");
-  ledgerReset();  // the loaded list belongs to the previously selected source
+  ledgerReset();
 }
 document.querySelectorAll('input[name="ingest-source"]').forEach(r => { r.onchange = syncIngestSourceUI; });
 
-// --- Processed-IDs ledger tool (view/remove entries for the selected source) ---
 function ledgerSelection() {
   return Array.from(document.querySelectorAll('#ledger-list input[type="checkbox"]:checked'))
     .map(cb => cb.dataset.id);
@@ -2472,20 +3159,19 @@ async function ledgerLoad() {
     const r = await (await fetch('/api/ledger/' + ingestSource + '?limit=100')).json();
     if (r.error) { status.textContent = r.error; return; }
     list.innerHTML = '';
-    (r.entries || []).slice().reverse().forEach(id => {  // newest first
+    (r.entries || []).slice().reverse().forEach(id => {
       const row = document.createElement('label');
-      row.style.cssText = 'display:flex; gap:0.5rem; align-items:baseline; cursor:pointer;';
+      row.style.cssText = 'display:flex; gap:8px; align-items:baseline; cursor:pointer;';
       const cb = document.createElement('input');
       cb.type = 'checkbox'; cb.dataset.id = id; cb.onchange = syncLedgerRemoveBtn;
       const span = document.createElement('span');
-      span.textContent = id;
-      span.style.cssText = 'overflow-wrap:anywhere;';
-      row.appendChild(cb); row.appendChild(span);
+      span.textContent = id; span.style.cssText = 'overflow-wrap:anywhere;';
+      row.append(cb, span);
       list.appendChild(row);
     });
     list.style.display = (r.entries || []).length ? 'flex' : 'none';
     status.textContent = (r.total === 0)
-      ? 'Ledger is empty - nothing has been processed yet.'
+      ? 'Ledger is empty — nothing has been processed yet.'
       : 'Showing ' + (r.entries || []).length + ' of ' + r.total + ' entries, newest first.';
     syncLedgerRemoveBtn();
   } catch (e) { status.textContent = 'Error: ' + e.message; }
@@ -2513,9 +3199,8 @@ document.getElementById('ledger-remove').onclick = async () => {
 };
 
 function showIngestPanel() {
-  document.querySelectorAll('.settings-item').forEach(x => x.classList.remove('active'));
-  document.getElementById('ingest-action').classList.add('active');
-  dryDefaults = {};  // always reflect the current .env when the panel opens
+  selectNavItem(document.getElementById('ingest-action'));
+  dryDefaults = {};
   currentSettingFile = null;
   document.getElementById('settings-textarea').style.display = 'none';
   document.getElementById('settings-form').style.display = 'none';
@@ -2523,16 +3208,14 @@ function showIngestPanel() {
   document.getElementById('settings-save-row').style.display = 'none';
   document.getElementById('ingest-panel').style.display = 'flex';
   syncIngestSourceUI();
-  // Re-attach to a run that's already in progress (e.g. after a page reload).
   pollIngestStatus();
 }
 document.getElementById('ingest-action').onclick = showIngestPanel;
 
-// ---- Connections (Telegram + WhatsApp auth) ----
+// ---- Connections ----
 let waPollTimer = null;
 function showConnectionsPanel() {
-  document.querySelectorAll('.settings-item').forEach(x => x.classList.remove('active'));
-  document.getElementById('connections-action').classList.add('active');
+  selectNavItem(document.getElementById('connections-action'));
   currentSettingFile = null;
   document.getElementById('settings-textarea').style.display = 'none';
   document.getElementById('settings-form').style.display = 'none';
@@ -2554,10 +3237,10 @@ function tgSetStep(step) {
 
 async function refreshTelegramStatus() {
   const el = document.getElementById('tg-status');
-  const form = document.getElementById('tg-login-form');
+  const formEl = document.getElementById('tg-login-form');
   const relogin = document.getElementById('tg-relogin');
   el.textContent = 'Checking status…';
-  form.style.display = 'none'; relogin.style.display = 'none';
+  formEl.style.display = 'none'; relogin.style.display = 'none';
   try {
     const s = await (await fetch('/api/telegram/status')).json();
     if (!s.configured) {
@@ -2570,7 +3253,7 @@ async function refreshTelegramStatus() {
     } else {
       el.textContent = s.login_in_progress ? 'Sign-in in progress — re-enter your phone to restart it.'
         : (s.error ? ('Not connected: ' + s.error) : 'Not connected.');
-      form.style.display = 'flex'; tgSetStep('phone');
+      formEl.style.display = 'flex'; tgSetStep('phone');
     }
   } catch (e) { el.textContent = 'Error: ' + e.message; }
 }
@@ -2622,21 +3305,24 @@ document.getElementById('tg-submit-password').onclick = async () => {
 };
 
 function renderChatList(el, chats, emptyMsg) {
-  if (!chats || !chats.length) { el.innerHTML = '<span style="color:#777;">' + emptyMsg + '</span>'; return; }
+  if (!chats || !chats.length) {
+    el.innerHTML = '<div style="padding:6px; color:var(--text-muted);">' + escapeHtml(emptyMsg) + '</div>';
+    return;
+  }
   el.innerHTML = chats.map(c => {
-    const title = (c.title || '(no title)').replace(/</g, '&lt;');
-    const meta = [c.type, c.username ? '@' + c.username : null, c.id].filter(Boolean).join(' · ');
-    return '<div style="padding:2px 0;">' + title + ' <span style="color:#777;">(' + meta + ')</span></div>';
+    const title = escapeHtml(c.title || '(no title)');
+    const meta = escapeHtml([c.type, c.username ? '@' + c.username : null, c.id].filter(Boolean).join(' · '));
+    return '<div class="chat-disc-row"><span>' + title + '</span><span class="chat-disc-meta">' + meta + '</span></div>';
   }).join('');
 }
 
 async function refreshTelegramChats() {
   const el = document.getElementById('tg-chats');
-  el.innerHTML = '<span style="color:#777;">Loading…</span>';
+  el.innerHTML = '<div style="padding:6px; color:var(--text-muted);">Loading…</div>';
   try {
     const d = await (await fetch('/api/telegram/chats')).json();
     renderChatList(el, d.chats, d.note || 'No chats discovered yet.');
-  } catch (e) { el.innerHTML = '<span style="color:#c88;">Error: ' + e.message + '</span>'; }
+  } catch (e) { el.innerHTML = '<div style="padding:6px; color:var(--danger);">Error: ' + escapeHtml(e.message) + '</div>'; }
 }
 document.getElementById('tg-refresh-chats').onclick = refreshTelegramChats;
 
@@ -2653,8 +3339,7 @@ async function refreshWhatsAppStatus() {
       qrWrap.style.display = 'none'; repair.style.display = '';
     } else if (state === 'waiting_qr') {
       el.textContent = 'Waiting for you to scan the QR code…';
-      const img = document.getElementById('wa-qr');
-      img.src = '/api/whatsapp/qr?t=' + Date.now();
+      document.getElementById('wa-qr').src = '/api/whatsapp/qr?t=' + Date.now();
       qrWrap.style.display = ''; repair.style.display = 'none';
     } else if (state === 'logged_out') {
       el.textContent = 'Logged out — click Re-pair to link again.';
@@ -2681,12 +3366,12 @@ document.getElementById('wa-repair').onclick = async () => {
 
 async function refreshWhatsAppChats() {
   const el = document.getElementById('wa-chats');
-  el.innerHTML = '<span style="color:#777;">Loading…</span>';
+  el.innerHTML = '<div style="padding:6px; color:var(--text-muted);">Loading…</div>';
   try {
     const d = await (await fetch('/api/whatsapp/chats')).json();
     const chats = (d.chats || []).map(c => ({ title: c.name || c.title, type: c.is_group ? 'group' : 'dm', id: c.jid || c.id }));
     renderChatList(el, chats, d.note || 'No chats discovered yet.');
-  } catch (e) { el.innerHTML = '<span style="color:#777;">Bridge not available yet.</span>'; }
+  } catch (e) { el.innerHTML = '<div style="padding:6px; color:var(--text-muted);">Bridge not available yet.</div>'; }
 }
 document.getElementById('wa-refresh-chats').onclick = refreshWhatsAppChats;
 
@@ -2699,24 +3384,17 @@ function renderIngestStatus(s) {
   const atBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 40;
   logEl.textContent = s.log || '';
   if (atBottom) logEl.scrollTop = logEl.scrollHeight;
-  runBtn.disabled = s.running;              // any run in progress blocks a new one
+  runBtn.disabled = s.running;
   stopBtn.disabled = !s.running || s.stop_requested;
-  const srcLabel = { digest: 'work digest', personal: 'personal',
-                     telegram: 'Telegram', whatsapp: 'WhatsApp' }[s.source] || '';
+  const srcLabel = { digest: 'work digest', personal: 'personal', telegram: 'Telegram', whatsapp: 'WhatsApp' }[s.source] || '';
   if (s.running) {
     statusEl.textContent = s.stop_requested
-      ? 'Stopping ' + srcLabel + '...'
-      : 'Running ' + srcLabel + '... (pass ' + Math.max(s.passes + 1, 1) + ')';
+      ? 'Stopping ' + srcLabel + '…'
+      : 'Running ' + srcLabel + '… (pass ' + Math.max(s.passes + 1, 1) + ')';
   } else if (s.finished) {
-    if (s.stop_requested) {
-      statusEl.textContent = 'Stopped by user after ' + s.passes + ' pass(es).';
-    } else if (s.blocked) {
-      statusEl.textContent = 'Pipeline was busy (nightly run?) — nothing ingested. Try again later.';
-    } else {
-      statusEl.textContent = s.exit_code === 0
-        ? 'Done: ' + s.passes + ' pass(es) completed.'
-        : 'Failed (exit code ' + s.exit_code + ') - see log.';
-    }
+    if (s.stop_requested) statusEl.textContent = 'Stopped by user after ' + s.passes + ' pass(es).';
+    else if (s.blocked) statusEl.textContent = 'Pipeline was busy (nightly run?) — nothing ingested. Try again later.';
+    else statusEl.textContent = s.exit_code === 0 ? 'Done: ' + s.passes + ' pass(es) completed.' : 'Failed (exit code ' + s.exit_code + ') — see log.';
   } else {
     statusEl.textContent = '';
   }
@@ -2746,18 +3424,12 @@ document.getElementById('ingest-run').onclick = async () => {
     const startDate = document.getElementById('ingest-start').value;
     const endDate = document.getElementById('ingest-end').value;
     body.drain = document.getElementById('ingest-drain').checked;
-    if (raw !== '' && (startDate || endDate)) {
-      statusEl.textContent = 'Use either a lookback or a start/end date window, not both.'; return;
-    }
+    if (raw !== '' && (startDate || endDate)) { statusEl.textContent = 'Use either a lookback or a start/end date window, not both.'; return; }
     if (endDate && !startDate) { statusEl.textContent = 'An end date requires a start date.'; return; }
-    if (startDate && endDate && endDate < startDate) {
-      statusEl.textContent = 'End date must not be before the start date.'; return;
-    }
+    if (startDate && endDate && endDate < startDate) { statusEl.textContent = 'End date must not be before the start date.'; return; }
     if (raw !== '') {
       const days = Number(raw);
-      if (!Number.isInteger(days) || days < 0) {
-        statusEl.textContent = 'Lookback must be a whole number of days (or empty).'; return;
-      }
+      if (!Number.isInteger(days) || days < 0) { statusEl.textContent = 'Lookback must be a whole number of days (or empty).'; return; }
       body.lookback_days = days;
     }
     if (startDate) body.start_date = startDate;
@@ -2777,12 +3449,11 @@ document.getElementById('ingest-run').onclick = async () => {
       + scopeText + '. A vault snapshot is taken first. Continue?')) {
     return;
   }
-  statusEl.textContent = 'Starting...';
+  statusEl.textContent = 'Starting…';
   document.getElementById('ingest-run').disabled = true;
   try {
     const res = await fetch('/api/ingest/' + ingestSource, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     });
     if (!res.ok) {
@@ -2815,9 +3486,7 @@ document.getElementById('ingest-stop').onclick = async () => {
       statusEl.textContent = err.error || ('Failed to stop (HTTP ' + res.status + ').');
     }
     pollIngestStatus();
-  } catch (e) {
-    statusEl.textContent = 'Error: ' + e.message;
-  }
+  } catch (e) { statusEl.textContent = 'Error: ' + e.message; }
 };
 
 // --- Simulator ---
@@ -2827,30 +3496,25 @@ document.getElementById('sim-run').onclick = async () => {
   const simType = document.getElementById('sim-type').value;
   const content = document.getElementById('sim-input').value;
   if (!content.trim()) return;
-  
   const statusEl = document.getElementById('sim-status');
   const cancelBtn = document.getElementById('sim-cancel');
   const runBtn = document.getElementById('sim-run');
   const proposedOut = document.getElementById('sim-output-proposed');
   const logsOut = document.getElementById('sim-output-logs');
-  
-  statusEl.textContent = 'Simulating... This may take up to a minute.';
+
+  statusEl.textContent = 'Simulating… This may take up to a minute.';
   proposedOut.innerHTML = '';
   logsOut.textContent = '';
-  
   runBtn.style.display = 'none';
-  cancelBtn.style.display = 'inline-block';
-  
+  cancelBtn.style.display = 'inline-flex';
   simAbortController = new AbortController();
-  
+
   try {
     const res = await fetch('/api/simulator/email', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type: simType, content: content }),
       signal: simAbortController.signal
     });
-    
     if (res.ok) {
       const data = await res.json();
       proposedOut.innerHTML = data.proposed ? renderMarkdown(data.proposed) : '<i>No changes proposed.</i>';
@@ -2860,22 +3524,16 @@ document.getElementById('sim-run').onclick = async () => {
       statusEl.textContent = 'Error running simulation.';
     }
   } catch (e) {
-    if (e.name === 'AbortError') {
-      statusEl.textContent = 'Simulation cancelled.';
-    } else {
-      statusEl.textContent = 'Error: ' + e.message;
-    }
+    statusEl.textContent = e.name === 'AbortError' ? 'Simulation cancelled.' : ('Error: ' + e.message);
   } finally {
-    runBtn.style.display = 'inline-block';
+    runBtn.style.display = 'inline-flex';
     cancelBtn.style.display = 'none';
     simAbortController = null;
   }
 };
 
 document.getElementById('sim-cancel').onclick = () => {
-  if (simAbortController) {
-    simAbortController.abort();
-  }
+  if (simAbortController) simAbortController.abort();
 };
 </script>
 </body>
