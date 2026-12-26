@@ -32,6 +32,12 @@ PROPOSAL (do not touch the vault - write only to /work/staging/telegram/proposed
      action items, shared links. Only omit true noise.
    - **NOTE GRANULARITY**: highly specific titles for distinct matters; never fold a
      distinct matter into a generic umbrella note.
+   - **RECURRING-EVENT CONSOLIDATION**: routine recurring identical events should APPEND a dated
+     `## YYYY-MM-DD` entry to a single canonical log note rather than proposing a new date-suffixed file.
+   - **METADATA RULE (NEW TOPIC NOTES ONLY)**: for proposed *new* topic/project notes (never
+     daily notes, never retrofitting existing notes), include minimal YAML frontmatter with flat
+     keys: `created`, `updated`, `source: telegram`, `category`, `entities`, `tags`, `aliases`
+     (omit blank fields).
    - **FILENAME RULE**: never use # ^ | [ ] : \ / in a note title.
    - **EXACT-TITLE LINK RULE**: copy an existing note's title character-for-character from
      vault_index.txt - never retype it from the chat wording.

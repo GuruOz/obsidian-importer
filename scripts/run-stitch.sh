@@ -82,10 +82,15 @@ fi
 log "$(wc -l < "${STAGING_DIR}/touched_notes.txt") touched note(s) in scope"
 
 # Complete note index (same shape the ingestion agents get: mtime<TAB>path).
+# Exclude raw archives and Filing Log.md so stitch never links/targets raw dumps.
 (cd "$VAULT_DIR" && find . -name '*.md' \
     -not -path './.*' \
     -not -path './Attachments/*' \
     -not -path './smart-chats/*' \
+    -not -path './Raw Digests/*' \
+    -not -path './Raw Email/*' \
+    -not -path './Raw Chats/*' \
+    -not -iname 'Filing Log.md' \
     -printf '%TY-%Tm-%Td\t%P\n' | sort -k2) > "${STAGING_DIR}/vault_index.txt"
 
 # Tails of every source's Filing Log (digest -> Raw Digests, personal -> Raw

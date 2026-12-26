@@ -1440,20 +1440,35 @@ function syncEmptyState() {
   emptyState.classList.toggle("visible", log.children.length === 0);
 }
 
-function updateBadge(notes, chunks) {
+let retrievalMode = null;
+
+function formatRetrievalMode(mode) {
+  if (mode === "hybrid+rerank") return "Hybrid + Rerank";
+  if (mode === "hybrid") return "Hybrid";
+  if (mode === "lexical+rerank") return "Lexical + Rerank";
+  if (mode === "lexical") return "Lexical";
+  return "";
+}
+
+function updateBadge(notes, chunks, mode) {
   if (notes == null) { ctxBadge.textContent = ""; return; }
-  ctxBadge.textContent = chunks != null
-    ? `Grounded on ${notes.toLocaleString()} notes (${chunks.toLocaleString()} chunks)`
-    : `Grounded on ${notes.toLocaleString()} notes`;
+  if (mode) retrievalMode = mode;
+  const modeLabel = formatRetrievalMode(retrievalMode);
+  const parts = [`Grounded on ${notes.toLocaleString()} notes`];
+  if (chunks != null) parts[0] += ` (${chunks.toLocaleString()} chunks)`;
+  if (modeLabel) parts.push(modeLabel);
+  ctxBadge.textContent = parts.join(" · ");
 }
 
 fetch("/api/meta").then(r => r.json()).then(d => {
   vaultName = d.vault_name || vaultName;
   document.getElementById("empty-title").textContent = `Ask ${vaultName} anything`;
+  const mode = d.retrieval && d.retrieval.mode ? d.retrieval.mode : null;
   if (typeof d.notes === "number") {
     metaNotes = d.notes;
-    updateBadge(metaNotes, null);
-    vaultPill.innerHTML = '<span class="vault-dot"></span>' + escapeHtml(vaultName) + ' · ' + metaNotes.toLocaleString() + ' notes';
+    updateBadge(metaNotes, typeof d.chunks === "number" ? d.chunks : null, mode);
+    const modeSuffix = formatRetrievalMode(mode) ? ' · ' + escapeHtml(formatRetrievalMode(mode)) : '';
+    vaultPill.innerHTML = '<span class="vault-dot"></span>' + escapeHtml(vaultName) + ' · ' + metaNotes.toLocaleString() + ' notes' + modeSuffix;
   } else {
     vaultPill.innerHTML = '<span class="vault-dot"></span>' + escapeHtml(vaultName);
   }
@@ -2018,19 +2033,38 @@ function toggleCitePanel(marker) {
   title.appendChild(a);
   const badge = document.createElement("span");
   badge.className = "cite-pill " + (c.verified === false ? "warn" : "ok");
-  badge.textContent = c.verified === false ? "Approximate" : "✓ Verified in note";
+  badge.textContent = c.excluded
+    ? "Excluded path"
+    : (c.verified === false ? "Approximate" : "✓ Verified in note");
   head.append(title, badge);
   panel.appendChild(head);
+  if (c.section) {
+    const sec = document.createElement("div");
+    sec.className = "cite-section";
+    sec.style.cssText = "font-size:12px;opacity:0.75;margin:2px 0 4px;";
+    sec.textContent = "Section: " + c.section;
+    panel.appendChild(sec);
+  }
   if (c.snippet) {
     const snip = document.createElement("div");
     snip.className = "cite-snip";
     snip.textContent = "“" + c.snippet + "”";
     panel.appendChild(snip);
   }
-  if (c.verified === false) {
+  if (c.excluded) {
+    const warn = document.createElement("div");
+    warn.className = "cite-warn";
+    warn.textContent = "This citation pointed to an excluded/raw path and was rejected.";
+    panel.appendChild(warn);
+  } else if (c.verified === false) {
     const warn = document.createElement("div");
     warn.className = "cite-warn";
     warn.textContent = "This exact text couldn't be located in the note — the citation may be paraphrased or approximate.";
+    panel.appendChild(warn);
+  } else if (c.unread) {
+    const warn = document.createElement("div");
+    warn.className = "cite-warn";
+    warn.textContent = "Note: the assistant cited this snippet without opening the full note during this turn.";
     panel.appendChild(warn);
   }
   body.insertBefore(panel, body.querySelector(".sources, .msg-footer"));
@@ -2624,9 +2658,17 @@ const envSchema = {
   "VAULT_QA_LLM_BASE_URL": { label: "Base URL", category: "AI Model", type: "text", default: "", subhead: "Chat assistant override (optional)", desc: "Use a stronger model for the chat than for nightly filing — chat benefits from a bigger model, filing doesn't. Leave blank to use the main model above. Applies after `docker compose up -d` on the host (the chat service reads its settings at container creation)." },
   "VAULT_QA_LLM_API_KEY": { label: "API key", category: "AI Model", type: "password", default: "" },
   "VAULT_QA_LLM_MODEL": { label: "Model name", category: "AI Model", type: "text", default: "" },
-  "EMBED_BASE_URL": { label: "Embedding service URL", category: "AI Model", type: "text", default: "", subhead: "Semantic search (optional)", desc: "Turns on meaning-based chat search alongside keyword search, so paraphrased questions still find the right note. Recommended: a local Ollama server (http://host.docker.internal:11434/v1) after `ollama pull nomic-embed-text`. Leave blank to use keyword search only." },
-  "EMBED_MODEL": { label: "Embedding model", category: "AI Model", type: "text", default: "", desc: "e.g. nomic-embed-text (Ollama) or text-embedding-3-small (OpenAI-compatible)." },
-  "EMBED_API_KEY": { label: "API key", category: "AI Model", type: "password", default: "", desc: "Leave blank for a local Ollama server." },
+  "EMBED_BASE_URL": { label: "Embedding service URL", category: "AI Model", type: "text", default: "", subhead: "Semantic search (optional)", desc: "Recommended: Voyage AI (https://api.voyageai.com/v1 with voyage-4-large, 1024 dims) or local Ollama (http://host.docker.internal:11434/v1 with nomic-embed-text). Leave blank to use keyword search only." },
+  "EMBED_MODEL": { label: "Embedding model", category: "AI Model", type: "text", default: "", desc: "e.g. voyage-4-large (Voyage AI), nomic-embed-text (Ollama), or text-embedding-3-small (OpenAI-compatible)." },
+  "EMBED_API_KEY": { label: "Embedding API key", category: "AI Model", type: "password", default: "", desc: "API key for Voyage AI / OpenAI-compatible embedding service. Leave blank for local Ollama." },
+  "EMBED_DIMENSIONS": { label: "Embedding dimensions", category: "AI Model", type: "number", default: "1024", desc: "Output vector dimension (defaults to 1024 for Voyage AI voyage-4-large)." },
+  "SEMANTIC_MIN_SCORE": { label: "Semantic cosine floor (0–1)", category: "AI Model", type: "text", default: "0.25", desc: "Drop dense vector hits below this cosine similarity threshold." },
+  "RERANK_BASE_URL": { label: "Reranker service URL", category: "AI Model", type: "text", default: "", subhead: "Cross-encoder reranking (optional)", desc: "Defaults to https://api.voyageai.com/v1 when RERANK_MODEL starts with rerank-. Falls back cleanly to RRF on error or timeout." },
+  "RERANK_MODEL": { label: "Reranker model", category: "AI Model", type: "text", default: "", desc: "e.g. rerank-3 (Voyage AI). Leave blank to disable reranking." },
+  "RERANK_API_KEY": { label: "Reranker API key", category: "AI Model", type: "password", default: "", desc: "Leave blank to reuse EMBED_API_KEY." },
+  "RERANK_CANDIDATES": { label: "Rerank candidate depth", category: "AI Model", type: "number", default: "25", desc: "Number of top RRF candidates passed to the reranker." },
+  "RERANK_MIN_SCORE": { label: "Rerank score threshold (0–1)", category: "AI Model", type: "text", default: "0.15", desc: "Results below this score are flagged [LOW CONFIDENCE] to reduce hallucination." },
+  "RERANK_TIMEOUT": { label: "Rerank timeout (seconds)", category: "AI Model", type: "number", default: "15", desc: "Request timeout before falling back to RRF." },
 
   "NTFY_TOPIC": { label: "ntfy topic", category: "Notifications", type: "text", default: "", desc: "e.g. copilot-digest-a1b2c3. Anyone who knows the topic can read your notifications, so make it unguessable." },
 
@@ -2634,7 +2676,7 @@ const envSchema = {
   "GRAPH_TENANT": { label: "Account type", category: "Microsoft Account", type: "select", options: ["consumers", "common", "organizations"], default: "consumers", desc: "\"consumers\" for personal Microsoft accounts (Hotmail / Outlook.com)." },
 
   "VAULT_QA_MAX_TURNS": { label: "Chat memory (turns)", category: "Chat Assistant", type: "number", default: "20", desc: "How many back-and-forth turns the assistant remembers per chat." },
-  "VAULT_QA_EXCLUDE_DIRS": { label: "Excluded folders", category: "Chat Assistant", type: "text", default: "", desc: "Comma-separated vault folders to hide from chat (index, relevance search, grep, glob) — e.g. Learning, Templates or Learning/HTB Academy. Case-insensitive; Attachments and smart-chats are always excluded. Applies immediately to new chats." },
+  "VAULT_QA_EXCLUDE_DIRS": { label: "Excluded folders", category: "Chat Assistant", type: "text", default: "", desc: "Comma-separated vault folders to hide from chat (index, relevance search, grep, glob, read_file) — e.g. Learning, Templates or Learning/HTB Academy. Case-insensitive; Attachments, smart-chats, Raw Digests, Raw Email, Raw Chats, Filing Log.md, and Filing_Rules.md are always excluded. Applies immediately to new chats." },
   "VAULT_QA_RECENCY_HALFLIFE_DAYS": { label: "Freshness boost half-life (days)", category: "Chat Assistant", type: "number", default: "90", desc: "Search ranks newer notes higher; a note's boost halves every this-many days." },
   "VAULT_QA_RECENCY_FLOOR": { label: "Freshness floor (0–1)", category: "Chat Assistant", type: "text", default: "0.5", desc: "How far old notes can sink in search ranking. 1 disables the age penalty entirely." },
 

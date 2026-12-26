@@ -25,8 +25,10 @@ import sys
 from tzutil import now_local
 
 EXCLUDE_DIR_PREFIXES = (".",)  # .obsidian, .trash, .git, etc.
-EXCLUDE_FILENAMES = {"Filing_Rules.md"}
-DEFAULT_EXCLUDE_DIR_NAMES = {"attachments"}  # not useful for inferring filing conventions
+EXCLUDE_FILENAMES = {"filing_rules.md", "filing log.md"}
+DEFAULT_EXCLUDE_DIR_NAMES = {
+    "attachments", "smart-chats", "raw digests", "raw email", "raw chats",
+}  # not useful for inferring filing conventions
 
 
 def env(name, default=None):
@@ -54,7 +56,7 @@ def build_tree_and_candidates(vault_dir, exclude_dir_names):
 
         for fname in md_files:
             rel_path = fname if rel_root == "." else os.path.join(rel_root, fname)
-            if fname in EXCLUDE_FILENAMES:
+            if fname.lower() in EXCLUDE_FILENAMES:
                 continue
             candidates.append((rel_path, os.path.join(root, fname)))
 

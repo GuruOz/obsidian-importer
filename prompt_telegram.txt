@@ -53,6 +53,13 @@ FILING (for each chat-day section you decided to FILE):
      specific title for the exact matter; never fold a distinct matter into a generic
      umbrella note. Create a new specific note unless it is a direct continuation of that
      *exact same* matter. Link related people/threads with `[[Note Title]]`.
+   - **RECURRING-EVENT CONSOLIDATION**: routine recurring identical events (repeat bookings,
+     recurring bills/renewals, weekly ballots/check-ins) must APPEND a dated `## YYYY-MM-DD`
+     entry to a single canonical log note rather than creating a new date-suffixed file each time.
+   - **METADATA RULE (NEW TOPIC NOTES ONLY)**: when creating a *new* topic/project note (never
+     daily notes, never retrofitting existing notes), prepend minimal YAML frontmatter with flat
+     keys: `created`, `updated`, `source: telegram`, `category`, `entities`, `tags`, `aliases`
+     (omit blank fields).
    - **FILENAME RULE**: note titles become filenames and wikilink targets. Never use the
      characters # ^ | [ ] : \ / in a note title.
    - **EXACT-TITLE LINK RULE**: when linking to an EXISTING note, copy its title

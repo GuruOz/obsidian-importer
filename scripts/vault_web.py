@@ -65,7 +65,10 @@ def _vault_signature(exclude_dirs=None):
     if exclude_dirs is None:
         exclude_dirs = vault_qa.get_exclude_dirs()
     count, max_mtime = 0, 0.0
-    for _rel, abs_path in lexical_index.walk_vault_md(cal.VAULT_DIR, exclude_dirs=exclude_dirs):
+    for _rel, abs_path in lexical_index.walk_vault_md(
+        cal.VAULT_DIR, exclude_dirs=exclude_dirs, exclude_raw=True,
+        exclude_filenames=vault_qa.CHAT_EXCLUDED_FILENAMES,
+    ):
         count += 1
         try:
             max_mtime = max(max_mtime, os.path.getmtime(abs_path))
@@ -85,7 +88,10 @@ def _get_search_context(exclude_dirs=None):
         if _INDEX_CACHE["sig"] == sig and _INDEX_CACHE["searcher"] is not None:
             return _INDEX_CACHE["index"], _INDEX_CACHE["searcher"]
     index = vault_qa.build_vault_index(exclude_dirs=exclude_dirs)
-    searcher = semantic_index.build_searcher(cal.VAULT_DIR, exclude_dirs=exclude_dirs)
+    searcher = semantic_index.build_searcher(
+        cal.VAULT_DIR, exclude_dirs=exclude_dirs, exclude_raw=True,
+        exclude_filenames=vault_qa.CHAT_EXCLUDED_FILENAMES,
+    )
     with _INDEX_CACHE_LOCK:
         _INDEX_CACHE.update(sig=sig, index=index, searcher=searcher)
     return index, searcher
@@ -193,7 +199,7 @@ _PUNCT_MAP = str.maketrans({
     "“": '"', "”": '"', "‘": "'", "’": "'",
     "–": "-", "—": "-", " ": " ", "…": "...",
 })
-_VERIFY_SCAN_CAP = 200_000  # chars scanned per fuzzy check
+_ELLIPSIS_SPLIT_RE = re.compile(r"(?:\.\.\.|…)+")
 
 
 def _normalize_text(s):
@@ -205,60 +211,142 @@ def _normalize_text(s):
     return re.sub(r"\s+", " ", s).strip()
 
 
-def _read_full(path):
-    """Resolve a cited path (as-is, +.md, or by basename) and return its full
-    text, or None. Bypasses read_file's size cap so long notes verify correctly."""
-    path = (path or "").replace("\\", "/").strip("/")
-    if not path:
-        return None
-    candidates = [path]
-    if not path.endswith(".md"):
-        candidates.append(path + ".md")
+def _resolve_vault_rel(path, exclude_dirs=None):
+    """Resolve `path` strictly inside cal.VAULT_DIR, returning (rel_path, abs_path)
+    or (None, None) if outside the vault or excluded."""
+    if exclude_dirs is None:
+        exclude_dirs = vault_qa.get_exclude_dirs()
+    vault_root = os.path.normpath(cal.VAULT_DIR)
+    raw = (path or "").replace("\\", "/").strip()
+    if not raw:
+        return None, None
+    candidates = [raw]
+    if not raw.endswith(".md"):
+        candidates.append(raw + ".md")
     for cand in dict.fromkeys(candidates):
-        try:
-            p = cal.safe_path(cand)
-        except Exception:
+        full = cand if os.path.isabs(cand) else os.path.join(vault_root, cand.lstrip("/"))
+        resolved = os.path.normpath(full)
+        if not (resolved == vault_root or resolved.startswith(vault_root + os.sep)):
             continue
-        if os.path.isfile(p):
-            try:
-                with open(p, encoding="utf-8", errors="ignore") as f:
-                    return f.read()
-            except OSError:
-                pass
-    base = os.path.basename(path)
-    if not base.endswith(".md"):
+        rel = os.path.relpath(resolved, vault_root).replace("\\", "/")
+        if lexical_index.is_excluded_path(
+            rel, exclude_dirs=exclude_dirs, exclude_raw=True,
+            exclude_filenames=vault_qa.CHAT_EXCLUDED_FILENAMES,
+        ):
+            return rel, None
+        if os.path.isfile(resolved):
+            return rel, resolved
+    base = os.path.basename(raw.strip("/"))
+    if base and not base.endswith(".md"):
         base += ".md"
-    index, _ = _get_search_context()
+    if not base:
+        return None, None
+    index, _ = _get_search_context(exclude_dirs)
     for rel, _m in index:
-        if os.path.basename(rel) == base:
-            try:
-                with open(os.path.join(cal.VAULT_DIR, rel), encoding="utf-8", errors="ignore") as f:
-                    return f.read()
-            except OSError:
-                pass
+        if os.path.basename(rel).casefold() == base.casefold():
+            if lexical_index.is_excluded_path(
+                rel, exclude_dirs=exclude_dirs, exclude_raw=True,
+                exclude_filenames=vault_qa.CHAT_EXCLUDED_FILENAMES,
+            ):
+                return rel, None
+            return rel, os.path.join(vault_root, rel)
+    return None, None
+
+
+def _read_full(path, exclude_dirs=None):
+    """Resolve a cited path strictly inside VAULT_DIR (refusing raw/excluded
+    paths and STAGING_DIR) and return (rel_path, text) or (rel_path, None)."""
+    rel, abs_path = _resolve_vault_rel(path, exclude_dirs=exclude_dirs)
+    if not abs_path:
+        return rel, None
+    try:
+        with open(abs_path, encoding="utf-8", errors="ignore") as f:
+            return rel, f.read()
+    except OSError:
+        return rel, None
+
+
+def _extract_section_slice(content, section):
+    """Return the markdown text slice matching the leaf heading of `section`,
+    or None if no heading matches."""
+    if not section:
+        return None
+    leaf = section.split(">")[-1].strip().lstrip("#").strip()
+    if not leaf:
+        return None
+    target = _normalize_text(leaf)
+    if not target:
+        return None
+    lines = content.splitlines()
+    start_idx = None
+    start_level = None
+    for i, line in enumerate(lines):
+        m = re.match(r"^(#{1,6})\s+(.+?)\s*#*\s*$", line)
+        if not m:
+            continue
+        level = len(m.group(1))
+        ht = _normalize_text(m.group(2))
+        if start_idx is None:
+            if ht == target or target in ht or ht in target:
+                start_idx = i
+                start_level = level
+        elif level <= start_level:
+            return "\n".join(lines[start_idx:i])
+    if start_idx is not None:
+        return "\n".join(lines[start_idx:])
     return None
 
 
-def _snippet_verified(snippet, content):
-    ns = _normalize_text(snippet)
+def _match_snippet_in_norm(snippet_raw, ns, nc):
+    if not ns:
+        return False
+    # Short snippets must still actually exist in the note (no auto-pass).
     if len(ns) < 8:
-        return True                        # too short to meaningfully verify
-    nc = _normalize_text(content)
+        return ns in nc
     if ns in nc:
         return True
+    # Support elided quotes ("first part ... second part") by verifying each
+    # substantial segment appears in order inside the note.
+    if "..." in snippet_raw or "…" in snippet_raw:
+        raw_parts = _ELLIPSIS_SPLIT_RE.split(snippet_raw)
+        segs = [_normalize_text(p) for p in raw_parts]
+        segs = [p for p in segs if len(p) >= 4]
+        if segs:
+            pos = 0
+            all_ok = True
+            for seg in segs:
+                found = nc.find(seg, pos)
+                if found == -1:
+                    all_ok = False
+                    break
+                pos = found + len(seg)
+            if all_ok:
+                return True
     # Fuzzy fallback for a snippet cut mid-word at the 300-char cap or with a
-    # small transcription slip: the longest contiguous run shared with the note
-    # must cover most of the snippet. Contiguity keeps this strict enough that a
-    # genuinely paraphrased/hallucinated snippet fails.
-    nc = nc[:_VERIFY_SCAN_CAP]
+    # small transcription slip: scan the FULL note (no 200K truncation cap).
     sm = difflib.SequenceMatcher(None, ns, nc, autojunk=False)
     m = sm.find_longest_match(0, len(ns), 0, len(nc))
     return m.size / len(ns) >= 0.85
 
 
-def _verify_citations(citations):
+def _snippet_verified(snippet, content, section=None):
+    raw = str(snippet or "")
+    ns = _normalize_text(raw)
+    if not ns:
+        return False
+    if section:
+        sec_text = _extract_section_slice(content, section)
+        if sec_text:
+            if _match_snippet_in_norm(raw, ns, _normalize_text(sec_text)):
+                return True
+    return _match_snippet_in_norm(raw, ns, _normalize_text(content))
+
+
+def _verify_citations(citations, read_files=None, exclude_dirs=None):
     if not citations or not isinstance(citations, list):
         return
+    if exclude_dirs is None:
+        exclude_dirs = vault_qa.get_exclude_dirs()
     cache = {}
     for c in citations:
         if not isinstance(c, dict):
@@ -267,10 +355,32 @@ def _verify_citations(citations):
         if not path:
             c["verified"] = False
             continue
+        if lexical_index.is_excluded_path(
+            path, exclude_dirs=exclude_dirs, exclude_raw=True,
+            exclude_filenames=vault_qa.CHAT_EXCLUDED_FILENAMES,
+        ):
+            c["verified"] = False
+            c["excluded"] = True
+            continue
         if path not in cache:
-            cache[path] = _read_full(path) or ""
-        content = cache[path]
-        c["verified"] = bool(content) and _snippet_verified(c.get("snippet"), content)
+            cache[path] = _read_full(path, exclude_dirs=exclude_dirs)
+        resolved_rel, content = cache[path]
+        if resolved_rel and lexical_index.is_excluded_path(
+            resolved_rel, exclude_dirs=exclude_dirs, exclude_raw=True,
+            exclude_filenames=vault_qa.CHAT_EXCLUDED_FILENAMES,
+        ):
+            c["verified"] = False
+            c["excluded"] = True
+            continue
+        c["verified"] = bool(content) and _snippet_verified(
+            c.get("snippet"), content, section=c.get("section")
+        )
+        if read_files is not None:
+            norm_key = lexical_index._norm_rel(resolved_rel or path).casefold()
+            if not norm_key.endswith(".md"):
+                norm_key += ".md"
+            if norm_key not in read_files:
+                c["unread"] = True
 
 
 @app.route("/")
@@ -1167,9 +1277,19 @@ def system_restart():
 
 @app.route("/api/meta")
 def meta():
+    exclude_dirs = vault_qa.get_exclude_dirs()
+    index, searcher = _get_search_context(exclude_dirs)
+    retrieval = (
+        searcher.status_dict()
+        if hasattr(searcher, "status_dict")
+        else {"mode": "lexical", "chunks": len(searcher.chunks)}
+    )
+    retrieval["excluded_dirs"] = list(exclude_dirs)
     return jsonify({
         "vault_name": os.path.basename(cal.VAULT_DIR),
-        "notes": len(vault_qa.build_vault_index()),
+        "notes": len(index),
+        "chunks": len(searcher.chunks),
+        "retrieval": retrieval,
     })
 
 
@@ -1426,10 +1546,12 @@ def chat():
             emit("answer", payload)
 
         try:
+            read_files = set()
             tools = vault_qa.build_tools(lexical_index=session["lexical_index"])
             handlers = vault_qa.build_handlers(
                 lexical_index=session["lexical_index"],
                 exclude_dirs=session.get("exclude_dirs"),
+                read_tracker=read_files,
             )
             finish_args = cal.run_loop(CLIENT, MODEL, session["messages"], tools, handlers,
                                         max_loops=40, progress_cb=progress_cb,
@@ -1440,7 +1562,11 @@ def chat():
                 emit("error", {"message": "Exceeded maximum tool call loops"})
             else:
                 payload = dict(finish_args)
-                _verify_citations(payload.get("citations"))
+                _verify_citations(
+                    payload.get("citations"),
+                    read_files=read_files,
+                    exclude_dirs=session.get("exclude_dirs"),
+                )
                 emit_answer(payload)
         except cal.AgentCancelled as e:
             # Solidify whatever streamed before the stop as a stored answer.
@@ -1526,23 +1652,17 @@ def simulator_email():
         with open(os.path.join(tmpdir, target_file), "w", encoding="utf-8") as f:
             f.write(content)
             
-        # 2. Write vault_index.txt
+        # 2. Write vault_index.txt (canonical exclusions: no raw archives or Filing Log.md)
         vault_index = os.path.join(tmpdir, "vault_index.txt")
         try:
             index_lines = []
-            for root, dirs, files in os.walk(cal.VAULT_DIR):
-                dirs[:] = [d for d in dirs if not d.startswith(".")
-                           and d not in ("Attachments", "smart-chats")]
-                for fname in files:
-                    if fname.endswith(".md") and not fname.startswith("."):
-                        abs_path = os.path.join(root, fname)
-                        rel = os.path.relpath(abs_path, cal.VAULT_DIR)
-                        try:
-                            mtime = os.path.getmtime(abs_path)
-                        except OSError:
-                            mtime = 0
-                        # Same "YYYY-MM-DD<TAB>path" format run-ingest.sh writes.
-                        index_lines.append((rel, f"{datetime.fromtimestamp(mtime, APP_TZ):%Y-%m-%d}\t{rel}"))
+            for rel, abs_path in lexical_index.walk_vault_md(cal.VAULT_DIR, exclude_raw=True):
+                try:
+                    mtime = os.path.getmtime(abs_path)
+                except OSError:
+                    mtime = 0
+                # Same "YYYY-MM-DD<TAB>path" format run-ingest.sh writes.
+                index_lines.append((rel, f"{datetime.fromtimestamp(mtime, APP_TZ):%Y-%m-%d}\t{rel}"))
             with open(vault_index, "w", encoding="utf-8") as f:
                 f.write("\n".join(line for _, line in sorted(index_lines)))
         except Exception as e:

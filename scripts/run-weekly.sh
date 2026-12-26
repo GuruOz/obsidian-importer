@@ -49,11 +49,15 @@ WEEK_ID="$(date +%G-W%V)"
     done
 } > "${STAGING_DIR}/weekly_context.txt"
 
-# Same complete note index the nightly run uses (same exclusions).
+# Same complete note index the nightly run uses (same exclusions, no raw archives).
 (cd "$VAULT_DIR" && find . -name '*.md' \
     -not -path './.*' \
     -not -path './Attachments/*' \
     -not -path './smart-chats/*' \
+    -not -path './Raw Digests/*' \
+    -not -path './Raw Email/*' \
+    -not -path './Raw Chats/*' \
+    -not -iname 'Filing Log.md' \
     | sed 's|^\./||' | sort) > "${STAGING_DIR}/vault_index.txt"
 
 AGENT_LOG="${LOG_DIR}/weekly.${TODAY}.json"

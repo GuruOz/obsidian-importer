@@ -82,10 +82,11 @@ def safe_path(p: str) -> str:
 # --- Tools Implementation ---
 
 # Directories that hold no filing/answer targets: dotdirs (.obsidian/.trash/
-# .smart-env), OneNote-import attachments, and raw exported chat logs. Skipped by
-# the nightly vault index and search_relevant; grep_search honors the same list so
-# it never surfaces plugin/config markdown the rest of the pipeline hides.
+# .smart-env), OneNote-import attachments, and raw exported chat logs. Raw
+# ingestion dumps and Filing Log.md are also excluded via lexical_index.
 _EXCLUDED_DIRS = ("Attachments", "smart-chats")
+_RAW_ARCHIVE_DIRS = ("Raw Digests", "Raw Email", "Raw Chats")
+_EXCLUDED_FILENAMES = ("filing log.md",)
 
 # read_file default ceiling. Generous on purpose: the staged digest.md (9+
 # workstreams) is this tool's biggest legitimate payload and must not truncate
@@ -116,17 +117,25 @@ def _normalize_exclude_dirs(exclude_dirs):
     return out
 
 
-def _pruned_walk(root_dir, exclude_dirs=()):
-    """os.walk over the vault with the excluded dirs pruned in-place (dot-dirs +
-    _EXCLUDED_DIRS + optional vault-relative exclude_dirs), yielding (root, files)
-    - the shared traversal for glob/grep."""
+def _pruned_walk(root_dir, exclude_dirs=(), exclude_raw=True, exclude_filenames=()):
+    """os.walk over the vault with excluded dirs pruned in-place (dot-dirs +
+    _EXCLUDED_DIRS + raw archive dirs when exclude_raw=True + optional
+    vault-relative exclude_dirs), yielding (root, files) with excluded filenames
+    (e.g. Filing Log.md, or chat-only Filing_Rules.md) removed."""
     excluded = _normalize_exclude_dirs(exclude_dirs)
+    raw_lower = {d.casefold() for d in _RAW_ARCHIVE_DIRS} if exclude_raw else set()
+    builtin_lower = {d.casefold() for d in _EXCLUDED_DIRS}
+    bad_files = set(_EXCLUDED_FILENAMES) if exclude_raw else set()
+    if exclude_filenames:
+        bad_files |= {str(f).strip().casefold() for f in exclude_filenames if str(f).strip()}
     for root, dirs, files in os.walk(root_dir):
         rel_root = os.path.relpath(root, root_dir)
         rel_root = "" if rel_root == "." else rel_root.replace("\\", "/")
         kept = []
         for d in dirs:
-            if d.startswith(".") or d in _EXCLUDED_DIRS:
+            if d.startswith(".") or d.casefold() in builtin_lower:
+                continue
+            if not rel_root and d.casefold() in raw_lower:
                 continue
             if excluded:
                 rel_dir = f"{rel_root}/{d}" if rel_root else d
@@ -134,6 +143,8 @@ def _pruned_walk(root_dir, exclude_dirs=()):
                     continue
             kept.append(d)
         dirs[:] = kept
+        if bad_files:
+            files = [f for f in files if f.casefold() not in bad_files]
         yield root, files
 
 
@@ -168,17 +179,20 @@ def read_file(path: str, offset: int = 0, limit: int = None) -> str:
                 + (f" Call read_file with offset={end} to continue.]" if end < total else "]"))
     return window
 
-def glob_search(pattern: str, exclude_dirs=()) -> str:
+def glob_search(pattern: str, exclude_dirs=(), exclude_raw=True, exclude_filenames=()) -> str:
     """Find files in the vault matching a glob pattern."""
     matches = []
-    for root, files in _pruned_walk(VAULT_DIR, exclude_dirs=exclude_dirs):
+    for root, files in _pruned_walk(
+        VAULT_DIR, exclude_dirs=exclude_dirs, exclude_raw=exclude_raw,
+        exclude_filenames=exclude_filenames,
+    ):
         for f in files:
             rel = os.path.relpath(os.path.join(root, f), VAULT_DIR)
             if fnmatch.fnmatch(rel, pattern) or fnmatch.fnmatch(f, pattern):
                 matches.append(rel)
     return "\n".join(matches) if matches else "No files found."
 
-def grep_search(query: str, exclude_dirs=()) -> str:
+def grep_search(query: str, exclude_dirs=(), exclude_raw=True, exclude_filenames=()) -> str:
     """Search for a regex inside every markdown note (excluded dirs pruned).
     Invalid regex falls back to a literal search rather than erroring. Results
     are grouped per file and files ranked by match count, capped per-file and
@@ -193,7 +207,10 @@ def grep_search(query: str, exclude_dirs=()) -> str:
     per_file = {}          # rel path -> [ "line: text", ... ] (capped)
     hidden_in_file = {}    # rel path -> count of matches beyond the per-file cap
     try:
-        for root, files in _pruned_walk(VAULT_DIR, exclude_dirs=exclude_dirs):
+        for root, files in _pruned_walk(
+            VAULT_DIR, exclude_dirs=exclude_dirs, exclude_raw=exclude_raw,
+            exclude_filenames=exclude_filenames,
+        ):
             for f in files:
                 if not f.endswith(".md"):
                     continue
@@ -910,8 +927,8 @@ def main():
 
     handlers = {
         "read_file": lambda a: read_file(a.get("path", ""), a.get("offset", 0), a.get("limit")),
-        "glob_search": lambda a: glob_search(a.get("pattern", "")),
-        "grep_search": lambda a: grep_search(a.get("query", "")),
+        "glob_search": lambda a: glob_search(a.get("pattern", ""), exclude_raw=True),
+        "grep_search": lambda a: grep_search(a.get("query", ""), exclude_raw=True),
         "write_file": lambda a: write_file(a.get("path", ""), a.get("content", "")),
         "edit_file": lambda a: edit_file(a.get("path", ""), a.get("old_string", ""), a.get("new_string", "")),
     }
@@ -924,11 +941,12 @@ def main():
     tools = TOOLS
     try:
         import lexical_index
-        _lex = lexical_index.build_index(VAULT_DIR)
+        _lex = lexical_index.build_index(VAULT_DIR, exclude_raw=True)
         handlers["search_relevant"] = lambda a: _lex.search(
             a.get("query", ""), top_k=a.get("top_k") or 8,
-            path_prefix=a.get("path_prefix"),
-            date_from=a.get("date_from"), date_to=a.get("date_to"))
+            path_prefix=a.get("path_prefix"), tag=a.get("tag"),
+            date_from=a.get("date_from"), date_to=a.get("date_to"),
+            queries=a.get("queries"))
         tools = TOOLS + [lexical_index.SEARCH_RELEVANT_TOOL]
         _vlog(f"search_relevant enabled ({len(_lex.chunks)} chunks indexed)")
     except Exception as e:  # noqa: BLE001

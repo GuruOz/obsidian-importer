@@ -49,6 +49,20 @@ FILING (for each email you decided to FILE):
    the entry you file, so a re-run never double-files the same email.
    - **DATA PRESERVATION RULE (LOSSLESS)**: For emails you file, do not summarize, compress, or omit substantive details. Preserve specific identifiers (booking references, amounts, dates, ticket/order numbers), names of people, exact quotes, and concrete action items/options. Only omit true noise (email signatures, tracking footers, unsubscribe/confidentiality boilerplate).
    - **NOTE GRANULARITY RULE**: When a filed email belongs in a topic/project note, use highly specific note titles that describe the exact matter (e.g. 'Flight booking SQ317 to London 2026-08', NOT a generic 'Travel'). You MUST NOT append a distinct matter into a generic umbrella note just because they share a theme. Create a new specific note unless the email is a direct continuation of that *exact same* matter. Actively discover related existing notes via the index and embed `[[Note Title]]` links to inter-connect people, bookings, and threads.
+   - **RECURRING-EVENT CONSOLIDATION**: Routine recurring identical events — monthly subscription renewals/invoices, repeat share purchases of the same ticker, weekly court bookings/ballots, recurring vendor policy updates — must APPEND a dated `## YYYY-MM-DD` entry to a single canonical log note (e.g. `Finance/Microsoft Purview Suite subscription log.md`, `Finance/Investing/GOOGL shares log.md`, `Other/ActiveSG tennis ballot log.md`) rather than creating a new date-suffixed note every occurrence.
+   - **METADATA RULE (NEW TOPIC NOTES ONLY)**: When creating a *new* topic/project note (never daily notes, never retrofitting existing notes — existing notes stay append-only), prepend a minimal YAML frontmatter block with flat keys:
+     ```yaml
+     ---
+     created: YYYY-MM-DD
+     updated: YYYY-MM-DD
+     source: personal-email
+     category: <folder, e.g. Finance/Investing or Travel>
+     entities: [<key people, vendors, tickers, or refs>]
+     tags: [<lowercase tags without #>]
+     aliases: [<alternate names or booking refs>]
+     ---
+     ```
+     Omit any field that has no value.
    - **FILENAME RULE**: Note titles become filenames and wikilink targets. Never use the characters # ^ | [ ] : \ / in a note title (e.g. 'Flight refund case - REF784512', NOT 'Flight refund case - REF#784512'): '#', '^', '|' and brackets are Obsidian link syntax, so links to such notes silently break; ': \ /' are invalid in filenames on some platforms.
    - **EXACT-TITLE LINK RULE**: When linking to an EXISTING note, copy its title character-for-character from vault_index.txt (or the filename you read) - never retype it from the email's wording. A one-character difference (a space where the filename has an underscore, a reworded suffix) silently breaks the link.
    - **LINK INTEGRITY RULE**: If you write a `[[New Note Title]]` link anywhere, you MUST also output/create that new note file. Never leave a dangling link. When creating the new note, you MUST populate it with relevant operational details and context; do not just leave it blank.

@@ -60,6 +60,9 @@ def main():
         sys.exit(1)
 
     print(finish_args.get("answer", "").strip())
+    confidence = finish_args.get("confidence")
+    if confidence in ("low", "not_found"):
+        print(f"\n[confidence: {confidence}]")
     sources = finish_args.get("sources") or []
     if sources:
         print("\nSources:")
@@ -70,7 +73,8 @@ def main():
         print("\nCitations:")  # the [n] markers in the answer refer to these
         for i, c in enumerate(citations, 1):
             snippet = " ".join((c.get("snippet") or "").split())
-            print(f"  [{i}] {c.get('path', '?')} - {snippet}")
+            sec = f" ({c['section']})" if c.get("section") else ""
+            print(f"  [{i}] {c.get('path', '?')}{sec} - {snippet}")
 
 
 if __name__ == "__main__":

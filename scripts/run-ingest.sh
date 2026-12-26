@@ -245,13 +245,18 @@ AGENT_LOG="${LOG_DIR}/agent.${SOURCE}.${TODAY}.json"
 # Pre-build a complete index of vault note paths. The agent uses it to shortlist
 # create-vs-update candidates by title in one read, instead of burning turns (and
 # tokens) on exploratory vault-wide searches - cheaper AND more complete coverage.
-# Attachments (OneNote-import artifacts) and smart-chats are never filing targets.
+# Attachments, smart-chats, raw ingestion archives, and Filing Log.md are never
+# filing targets (recent_filing_log.md is staged separately below).
 # Each line is "YYYY-MM-DD<TAB>path" (the note's last-modified date); a recently
 # modified topic note matching a workstream is the likely continuation target.
 (cd "$VAULT_DIR" && find . -name '*.md' \
     -not -path './.*' \
     -not -path './Attachments/*' \
     -not -path './smart-chats/*' \
+    -not -path './Raw Digests/*' \
+    -not -path './Raw Email/*' \
+    -not -path './Raw Chats/*' \
+    -not -iname 'Filing Log.md' \
     -printf '%TY-%Tm-%Td\t%P\n' | sort -k2) > "${STAGING_DIR}/vault_index.txt"
 
 # Stage the tail of this source's Filing Log so the agent can see where recent
