@@ -2667,7 +2667,7 @@ const envSchema = {
   "RERANK_MODEL": { label: "Reranker model", category: "AI Model", type: "text", default: "", desc: "e.g. rerank-3 (Voyage AI). Leave blank to disable reranking." },
   "RERANK_API_KEY": { label: "Reranker API key", category: "AI Model", type: "password", default: "", desc: "Leave blank to reuse EMBED_API_KEY." },
   "RERANK_CANDIDATES": { label: "Rerank candidate depth", category: "AI Model", type: "number", default: "25", desc: "Number of top RRF candidates passed to the reranker." },
-  "RERANK_MIN_SCORE": { label: "Rerank score threshold (0–1)", category: "AI Model", type: "text", default: "0.15", desc: "Results below this score are flagged [LOW CONFIDENCE] to reduce hallucination." },
+  "RERANK_MIN_SCORE": { label: "Rerank score threshold (0–1)", category: "AI Model", type: "text", default: "0.35", desc: "Results below this score are flagged [LOW CONFIDENCE] to reduce hallucination." },
   "RERANK_TIMEOUT": { label: "Rerank timeout (seconds)", category: "AI Model", type: "number", default: "15", desc: "Request timeout before falling back to RRF." },
 
   "NTFY_TOPIC": { label: "ntfy topic", category: "Notifications", type: "text", default: "", desc: "e.g. copilot-digest-a1b2c3. Anyone who knows the topic can read your notifications, so make it unguessable." },

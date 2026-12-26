@@ -54,9 +54,9 @@ def get_candidates():
 
 def get_min_score():
     try:
-        return float(os.environ.get("RERANK_MIN_SCORE", "0.15") or "0.15")
+        return float(os.environ.get("RERANK_MIN_SCORE", "0.35") or "0.35")
     except ValueError:
-        return 0.15
+        return 0.35
 
 
 def get_timeout():

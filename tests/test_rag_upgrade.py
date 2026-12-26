@@ -349,7 +349,7 @@ class TestVoyageEmbeddingsHybridAndRerank(unittest.TestCase):
             "RERANK_BASE_URL": "https://api.voyageai.com/v1",
             "RERANK_MODEL": "rerank-3",
             "RERANK_CANDIDATES": "25",
-            "RERANK_MIN_SCORE": "0.15",
+            "RERANK_MIN_SCORE": "0.35",
         }, clear=False)
         self.env_patch.start()
 
