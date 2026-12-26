@@ -205,6 +205,14 @@ Then open `http://<host>:8420/` in a browser. Like the Obsidian GUI at :3000, th
 spend LLM tokens doing it. Add a shared-secret check in `vault_web.py`'s
 `_check_auth()` hook if that's a concern on your network.
 
+**Excluding noisy folders from chat.** Dot-folders, `Attachments/`, and `smart-chats/`
+are always excluded. To hide additional reference or boilerplate folders (such as large
+course dumps or `Templates/`) from the chat's system-prompt index, BM25/semantic search,
+`grep_search`, and `glob_search`, set `VAULT_QA_EXCLUDE_DIRS` to a comma-separated list
+of vault-relative paths (case-insensitive, supports top-level folders or nested paths,
+e.g. `Learning/Course Modules,Templates`) — either in `.env` or under **Settings →
+Chat Assistant → Excluded folders** (dashboard saves apply immediately to new chats).
+
 ## Weekly reviews
 
 Every Sunday at 20:00 (before the nightly digest run) the pipeline synthesizes the
