@@ -46,6 +46,8 @@ const seenIds = new Set()     // "jid:id" appended this process (bounds restart 
 let me = null
 let historySyncDone = false
 let chatsDirty = false
+let presenceInterval = null
+let consecutiveCiphertextFailures = 0
 
 const dateFmt = new Intl.DateTimeFormat('en-CA', {
   timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit',
@@ -83,15 +85,41 @@ function rememberChat(jid, name) {
   else if (!chatNames.has(jid)) { chatNames.set(jid, prev || ''); chatsDirty = true }
 }
 
-async function notifyLoggedOut() {
-  if (!NTFY_TOPIC) return
+function getNtfyUrl() {
+  if (!NTFY_TOPIC) return null
+  return NTFY_TOPIC.startsWith('http://') || NTFY_TOPIC.startsWith('https://')
+    ? NTFY_TOPIC
+    : `https://ntfy.sh/${NTFY_TOPIC}`
+}
+
+async function notifyNtfy(title, body, priority = 'high', tags = 'warning') {
+  const url = getNtfyUrl()
+  if (!url) return
   try {
-    await fetch(`https://ntfy.sh/${NTFY_TOPIC}`, {
+    await fetch(url, {
       method: 'POST',
-      headers: { Title: 'WhatsApp bridge', Priority: 'high', Tags: 'warning' },
-      body: 'WhatsApp session logged out - re-pair from the dashboard Connections page.',
+      headers: { Title: title, Priority: priority, Tags: tags },
+      body,
     })
   } catch (e) { logger.error(e) }
+}
+
+async function notifyLoggedOut() {
+  await notifyNtfy(
+    'WhatsApp bridge',
+    'WhatsApp session logged out - re-pair from the dashboard Connections page.',
+    'high',
+    'warning'
+  )
+}
+
+async function notifyDecryptionFailure() {
+  await notifyNtfy(
+    'WhatsApp bridge',
+    'WhatsApp message decryption failing (Bad MAC) - re-pair from the dashboard Connections page.',
+    'high',
+    'warning'
+  )
 }
 
 // --- message content extraction ---
@@ -126,8 +154,18 @@ function extractContent(message) {
 function cap(tag, caption) { return caption ? `${tag} ${caption}` : tag }
 
 function recordFor(m) {
-  const content = extractContent(m.message)
+  if (m?.messageStubType === 2) {
+    consecutiveCiphertextFailures++
+    if (consecutiveCiphertextFailures === 25) {
+      logger.error('Persistent Bad MAC decryption failures (25 ciphertext stubs). Session keys desynchronized.')
+      writeStatus('error', { error: 'Session decryption failed (Bad MAC) - re-pair required' })
+      notifyDecryptionFailure()
+    }
+    return null
+  }
+  const content = extractContent(m?.message)
   if (!content) return null
+  consecutiveCiphertextFailures = 0
   const jid = m.key?.remoteJid
   if (!jid || jid === 'status@broadcast') return null
   const ts = Number(m.messageTimestamp) || 0
@@ -214,17 +252,42 @@ async function start() {
     const { connection, lastDisconnect, qr } = u
     if (qr) {
       try { await qrcode.toFile(QR_FILE, qr, { width: 320, margin: 1 }) } catch (e) { logger.error(e) }
+      try {
+        const qrTerminal = await qrcode.toString(qr, { type: 'terminal', small: true })
+        console.log('\n--- WhatsApp Pairing QR Code ---\n' + qrTerminal + '\n--------------------------------\n')
+      } catch (e) { logger.error(e) }
       writeStatus('waiting_qr')
-      logger.warn('QR ready - scan it from the dashboard Connections page.')
+      logger.warn('QR ready - scan it from the dashboard Connections page or docker logs.')
     }
     if (connection === 'open') {
       reconnectDelay = 1000
+      consecutiveCiphertextFailures = 0
       me = sock.user ? { id: sock.user.id, name: sock.user.name || sock.user.verifiedName || '' } : me
       try { if (fs.existsSync(QR_FILE)) fs.unlinkSync(QR_FILE) } catch (e) {}
       writeStatus('connected')
       logger.warn(`connected as ${me?.name || me?.id}`)
+
+      // Explicitly set presence to unavailable so WhatsApp routes push notifications
+      // to the primary mobile device (iPhone) rather than assuming desktop focus.
+      try {
+        await sock.sendPresenceUpdate('unavailable')
+        logger.info('presence explicitly set to unavailable (background)')
+      } catch (err) {
+        logger.warn(err, 'failed to set initial unavailable presence')
+      }
+
+      if (presenceInterval) clearInterval(presenceInterval)
+      presenceInterval = setInterval(async () => {
+        try {
+          await sock.sendPresenceUpdate('unavailable')
+        } catch (_) {}
+      }, 5 * 60 * 1000)
     }
     if (connection === 'close') {
+      if (presenceInterval) {
+        clearInterval(presenceInterval)
+        presenceInterval = null
+      }
       const code = lastDisconnect?.error?.output?.statusCode
       if (code === DisconnectReason.loggedOut) {
         writeStatus('logged_out')
@@ -257,7 +320,11 @@ async function start() {
 
   // Live messages.
   sock.ev.on('messages.upsert', ({ messages, type }) => {
-    if (type === 'notify' || type === 'append') appendMessages(messages)
+    if (type === 'notify' || type === 'append') {
+      appendMessages(messages)
+      // Re-assert unavailable presence so message receipts do not capture active user focus
+      sock.sendPresenceUpdate('unavailable').catch(() => {})
+    }
   })
 }
 

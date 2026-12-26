@@ -198,8 +198,11 @@ def main():
         print("fetch_whatsapp: bridge status.json not found - is the whatsapp-bridge "
               "container running and paired?", file=sys.stderr)
         sys.exit(30)
-    if status.get("state") == "logged_out":
-        print("fetch_whatsapp: bridge is logged out - re-pair from the dashboard "
+    state = status.get("state")
+    if state in ("logged_out", "waiting_qr", "error"):
+        err_msg = status.get("error", "")
+        detail = f" ({err_msg})" if err_msg else ""
+        print(f"fetch_whatsapp: bridge is not ready (state={state!r}{detail}) - re-pair from the dashboard "
               "Connections page.", file=sys.stderr)
         sys.exit(30)
 
@@ -249,10 +252,8 @@ def main():
         # Start reading from the watermark's SGT day (records are then ts-filtered).
         date_from = ts_to_sgt(watermark_ts).strftime("%Y-%m-%d")
 
-    staged = []
+    candidates = []
     examined_max_ts = watermark_ts if watermark_ts is not None else 0
-    reached_cap = False
-    cur_key = None
     for sgt_date, rec in iter_store_records(msg_dir, date_from, date_to):
         ts = rec.get("ts")
         if not isinstance(ts, (int, float)):
@@ -270,12 +271,15 @@ def main():
             continue
         rec["_sgt_date"] = sgt_date
         rec["_uid"] = uid
-        key = (rec.get("chat_jid"), sgt_date)
-        if len(staged) >= max_per_run and key != cur_key:
-            reached_cap = True
-            break
-        staged.append(rec)
-        cur_key = key
+        candidates.append(rec)
+
+    # Sort globally oldest-first: Baileys history-sync appends chunks out of
+    # timestamp order, so file order + max_per_run would otherwise advance the
+    # watermark past remaining chats on the same day.
+    candidates.sort(key=lambda r: (r["ts"], r.get("chat_jid") or "", r.get("id") or ""))
+    reached_cap = len(candidates) > max_per_run
+    staged = candidates[:max_per_run] if reached_cap else candidates
+    next_unstaged_ts = candidates[max_per_run]["ts"] if reached_cap else None
 
     if not staged:
         if (not window_mode and not dry_run and watermark_ts is not None
@@ -310,9 +314,18 @@ def main():
 
     pending_watermark = os.path.join(staging_dir, "pending_watermark.txt")
     if not window_mode:
-        newest = max(r["ts"] for r in staged)
-        with open(pending_watermark, "w", encoding="utf-8") as f:
-            f.write(ts_to_utc_iso(int(newest)))
+        # When capped, never advance past (next_unstaged_ts - 1) so ties at the
+        # boundary timestamp are still re-examined (and ledger-deduped) next run.
+        safe_wm = (
+            min(staged[-1]["ts"], next_unstaged_ts - 1)
+            if reached_cap and next_unstaged_ts is not None
+            else examined_max_ts
+        )
+        if watermark_ts is None or safe_wm > watermark_ts:
+            with open(pending_watermark, "w", encoding="utf-8") as f:
+                f.write(ts_to_utc_iso(int(safe_wm)))
+        elif os.path.exists(pending_watermark):
+            os.remove(pending_watermark)
     elif os.path.exists(pending_watermark):
         os.remove(pending_watermark)
 
