@@ -1,0 +1,138 @@
+/* Semantic Design Tokens — Warm Charcoal Dark & Warm Paper Light (Claude-inspired) */
+:root {
+  color-scheme: dark;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-serif: ui-serif, Georgia, "Iowan Old Style", "Charter", Cambria, serif;
+  --font-mono: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Dark theme surfaces */
+  --bg-app: #141416;
+  --bg-sidebar: #111113;
+  --bg-header: rgba(20, 20, 22, 0.86);
+  --bg-surface: #1b1c20;
+  --bg-surface-2: #23242a;
+  --bg-surface-3: #2b2d35;
+  --bg-drawer: #17181c;
+  --bg-hover: rgba(255, 255, 255, 0.055);
+  --bg-active: rgba(139, 124, 246, 0.14);
+  --bg-input: #17181c;
+  --bg-code: #0f1013;
+  --bg-user-msg: #23242a;
+  --bg-backdrop: rgba(0, 0, 0, 0.58);
+  --bg-popover: #1f2026;
+  --bg-highlight: rgba(217, 155, 67, 0.24);
+  --bg-highlight-strong: rgba(217, 155, 67, 0.36);
+
+  /* Borders */
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-default: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --border-user-msg: rgba(255, 255, 255, 0.09);
+
+  /* Text */
+  --text-primary: #f1f2f5;
+  --text-secondary: #b1b5c3;
+  --text-muted: #787e91;
+
+  /* Brand & Accents */
+  --accent: #8b7cf6;
+  --accent-hover: #9e91f9;
+  --accent-soft: rgba(139, 124, 246, 0.15);
+  --accent-text: #b7adff;
+  --accent-grad: linear-gradient(135deg, #8b7cf6 0%, #638ef4 100%);
+  --amber: #d99b43;
+  --amber-soft: rgba(217, 155, 67, 0.14);
+
+  /* Status */
+  --success: #34d399;
+  --success-soft: rgba(52, 211, 153, 0.13);
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.13);
+  --danger: #f43f5e;
+  --danger-soft: rgba(244, 63, 94, 0.14);
+  --info: #38bdf8;
+  --info-soft: rgba(56, 189, 248, 0.13);
+
+  /* Elevation */
+  --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.24), 0 2px 10px rgba(0, 0, 0, 0.16);
+  --shadow-md: 0 10px 32px rgba(0, 0, 0, 0.44);
+  --shadow-lg: 0 18px 54px rgba(0, 0, 0, 0.56);
+  --shadow-glow: 0 0 0 3px rgba(139, 124, 246, 0.22);
+
+  /* Radii */
+  --radius-xs: 5px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+  --radius-pill: 999px;
+
+  /* Syntax highlighting */
+  --tok-kw: #c792ea;
+  --tok-str: #86efac;
+  --tok-com: #6e778b;
+  --tok-num: #fdba74;
+
+  /* Layout metrics */
+  --header-h: 54px;
+  --sidebar-w: 268px;
+  --reading-w: 760px;
+  --drawer-w: clamp(360px, 38vw, 560px);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg-app: #faf9f6;
+  --bg-sidebar: #f3f1ec;
+  --bg-header: rgba(250, 249, 246, 0.88);
+  --bg-surface: #ffffff;
+  --bg-surface-2: #f4f2ed;
+  --bg-surface-3: #e9e6de;
+  --bg-drawer: #fdfcfa;
+  --bg-hover: rgba(24, 24, 27, 0.048);
+  --bg-active: rgba(108, 92, 231, 0.1);
+  --bg-input: #ffffff;
+  --bg-code: #f5f3ee;
+  --bg-user-msg: #eeebe4;
+  --bg-backdrop: rgba(24, 24, 27, 0.34);
+  --bg-popover: #ffffff;
+  --bg-highlight: rgba(217, 155, 67, 0.22);
+  --bg-highlight-strong: rgba(217, 155, 67, 0.38);
+
+  --border-subtle: rgba(24, 24, 27, 0.075);
+  --border-default: rgba(24, 24, 27, 0.13);
+  --border-strong: rgba(24, 24, 27, 0.22);
+  --border-user-msg: rgba(24, 24, 27, 0.07);
+
+  --text-primary: #18181b;
+  --text-secondary: #52525b;
+  --text-muted: #7a7a85;
+
+  --accent: #6c5ce7;
+  --accent-hover: #5b4bd6;
+  --accent-soft: rgba(108, 92, 231, 0.1);
+  --accent-text: #5b4bd6;
+  --accent-grad: linear-gradient(135deg, #6c5ce7 0%, #4a78e8 100%);
+  --amber: #b45309;
+  --amber-soft: rgba(180, 83, 9, 0.1);
+
+  --success: #059669;
+  --success-soft: rgba(5, 150, 105, 0.1);
+  --warning: #b45309;
+  --warning-soft: rgba(217, 119, 6, 0.12);
+  --danger: #e11d48;
+  --danger-soft: rgba(225, 29, 72, 0.1);
+  --info: #0284c7;
+  --info-soft: rgba(2, 132, 199, 0.1);
+
+  --shadow-sm: 0 1px 3px rgba(24, 24, 27, 0.06), 0 2px 8px rgba(24, 24, 27, 0.04);
+  --shadow-md: 0 8px 26px rgba(24, 24, 27, 0.09);
+  --shadow-lg: 0 16px 48px rgba(24, 24, 27, 0.16);
+  --shadow-glow: 0 0 0 3px rgba(108, 92, 231, 0.16);
+
+  --tok-kw: #7c3aed;
+  --tok-str: #15803d;
+  --tok-com: #7a7a85;
+  --tok-num: #c2410c;
+}

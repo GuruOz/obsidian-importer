@@ -196,6 +196,9 @@ def install_stubs():
             def before_request(self, fn):
                 return fn
 
+            def after_request(self, fn):
+                return fn
+
             def route(self, rule, **kwargs):
                 def _dec(fn):
                     self.routes[rule] = fn
